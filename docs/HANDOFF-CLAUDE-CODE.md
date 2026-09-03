@@ -1,8 +1,8 @@
 # Handoff para o Claude Code — Modelo Preditivo Semanal + Alertas (Ovitrampas, Projeto 6)
 
-Este documento reúne tudo que foi decidido nesta sessão de planejamento para você (Guila) colar/anexar numa sessão do **Claude Code**, que é onde a implementação de código deste projeto deve continuar. Ele complementa — não substitui — o `resumo-projeto.md` e o `backend/README.md` já existentes na pasta do projeto; leia estes dois arquivos também, principalmente se a sessão do Claude Code não tiver acesso à pasta inteira.
+Este documento reúne tudo que foi decidido nesta sessão de planejamento para você (Guila) colar/anexar numa sessão do **Claude Code**, que é onde a implementação de código deste projeto deve continuar. Ele complementa — não substitui — o `docs/resumo-projeto.md` e o `backend/README.md` já existentes no repositório; leia estes dois arquivos também, principalmente se a sessão do Claude Code não tiver acesso à pasta inteira.
 
-A skill **`ovitrampas-mvp-builder`** (em `skill-claude-code/`) já carrega o contexto geral do case — instale/ative ela na sessão do Claude Code antes de pedir para codar, se ainda não tiver feito isso.
+A skill **`ovitrampas-mvp-builder`** (em `skill-claude-code/`, na raiz do repositório) já carrega o contexto geral do case — instale/ative ela na sessão do Claude Code antes de pedir para codar, se ainda não tiver feito isso.
 
 ---
 
