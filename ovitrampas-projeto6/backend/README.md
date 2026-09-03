@@ -1,0 +1,126 @@
+# Backend -- Previsão de risco semanal + alertas (MVP)
+
+Este `backend/` implementa, dentro do monólito modularizado já decidido pelo
+grupo (`leitura` / `coleta` / `dashboard` / `shared` / `db`), as duas features
+novas pedidas em 2026-09 com prazo de 1 mês:
+
+1. **Modelo Preditivo Semanal** -- módulo `previsao/`.
+2. **Automação de Alertas para Agentes de Campo / Supervisores de Distrito** --
+   mesmo módulo `previsao/` + tela `dashboard/central-de-alertas`.
+
+A visão computacional (`leitura/`) fica como extra nesta fase -- só um README
+placeholder, sem lógica.
+
+## Como rodar
+
+```bash
+cd backend
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python -m db.seed          # popula dado sintético (histórico + 1 ciclo com "surto")
+uvicorn main:app --reload
+```
+
+Abra `http://localhost:8000/` -- é o dashboard (ver seção abaixo). Pra disparar o
+modelo na hora em vez de esperar o job semanal, use o botão "Recalcular agora"
+na tela, ou `POST http://localhost:8000/previsao/recalcular` direto.
+
+Docs interativas (Swagger) em `http://localhost:8000/docs`.
+
+## Dashboard (frontend)
+
+`frontend/index.html` é uma página HTML/JS única, sem build/framework/dev
+server -- montada como estático pelo próprio FastAPI (`main.py`, via
+`StaticFiles`), então **um único `uvicorn main:app` já serve API + tela**.
+Decisão consistente com a skill do projeto (web responsivo único, sem
+apps/servidores separados, prazo de 1 mês).
+
+Mostra as duas telas que provam a feature no pitch:
+- **Central de Alertas** -- filtra por distrito, deixa marcar
+  novo/visto/em_acao/resolvido (chama `POST /previsao/alertas/{id}/status`).
+- **Risco por Bairro** -- último cálculo do modelo, com o nível de risco em
+  destaque (`GET /dashboard/risco-por-bairro`).
+
+Pra mostrar nome de bairro/distrito em vez de só ID, foram adicionados
+`GET /coleta/distritos` e reaproveitado `GET /coleta/bairros` -- o frontend
+junta os nomes no cliente; nenhuma tabela nova, nenhum módulo passou a
+escrever fora do que já escrevia.
+
+## Testes
+
+```bash
+pytest      # dentro de backend/, com o venv ativado
+```
+
+`tests/test_previsao_service.py` cobre os casos de borda do modelo (histórico
+insuficiente, média histórica zero, razão exatamente nos limiares) usando um
+SQLite em memória -- não toca o `ovitrampas.db` de dev.
+
+## Decisões tomadas nesta sessão (e por quê)
+
+**"Modelo preditivo" = regra estatística explicável, não ML treinado.**
+Não existe ainda dataset histórico real, e mesmo quando existir, um ano de
+coleta são só ~24 ciclos por bairro -- pouco pra um modelo de série temporal de
+verdade. A regra: contagem do ciclo atual dividida pela média dos últimos
+`JANELA_HISTORICO_CICLOS` ciclos do mesmo bairro (`shared/config.py`).
+- razão > 1.5 -> risco **alto** (e dispara alerta)
+- razão > 1.0 -> risco **médio**
+- caso contrário -> risco **baixo**
+- menos de `MIN_CICLOS_HISTORICO` ciclos anteriores -> **indisponível** (nunca
+  inventa risco sem base -- é o mesmo cuidado que a skill do projeto pede pra
+  vazamento de dado/confiança inflada em modelos de verdade)
+Cruzar com clima e um modelo preditivo "de verdade" continuam como próximo
+passo, não implementados agora (é a mesma decisão que já estava no
+`resumo-projeto.md` original).
+
+**Canal de alerta = só dentro do app (central de alertas no dashboard), sem
+WhatsApp/e-mail.** Decisão do Guila nesta sessão, dado o prazo de 1 mês: WhatsApp
+via API oficial da Meta exige aprovação de negócio (não cabe no prazo); e-mail
+via webhook e WhatsApp via sandbox de teste (Twilio) ficam documentados como
+extra caso sobre tempo -- a central de alertas já entrega o essencial: o
+supervisor de distrito abre o dashboard e vê o que precisa de atenção.
+
+**"Setor" do pedido original = tratado como bairro**, e alertas são agrupados
+por **Distrito Sanitário** (`distrito_id` em `Bairro`) porque foi assim que o
+pedido descreveu quem recebe o alerta ("supervisores de distrito"). Os nomes de
+distrito no seed são placeholder -- ninguém confirmou os nomes oficiais dos
+Distritos Sanitários do Recife nesta sessão. Ajustar `db/seed.py` (e, mais pra
+frente, a carga de dado real) com a divisão real assim que o grupo tiver isso
+com a GEVACZ.
+
+**Sem dado histórico real ainda.** Por pedido do Guila, o esqueleto inteiro foi
+construído primeiro, com `db/seed.py` gerando dado sintético plausível (incluindo
+dois bairros com pico simulado no ciclo atual, só pra já dar pra ver um alerta
+disparando na demo). Trocar por dado real é só popular as MESMAS tabelas de
+`coleta/models.py` -- nada em `previsao/` ou `dashboard/` muda.
+
+**Scheduler in-process (APScheduler), sem fila de mensagens.** Roda toda
+segunda 06h dentro do próprio processo do backend -- consistente com a decisão
+arquitetural já tomada pro MVP (monólito, IA síncrona, sem infra de mensageria).
+Pra demo/pitch, use `POST /previsao/recalcular` em vez de esperar uma semana.
+
+## Pendências / próximos passos
+
+- [x] Rodar e validar o esqueleto de ponta a ponta (seed -> recalcular ->
+      central de alertas) -- feito no Windows/venv local, ver histórico do repo.
+- [x] Testes básicos de `previsao/service.py` (histórico insuficiente, média
+      zero, limiares exatos) -- `tests/test_previsao_service.py`.
+- [x] Tela de dashboard consumindo `central-de-alertas` e `risco-por-bairro`
+      -- `frontend/index.html`, montada pelo próprio `main.py`.
+- [ ] Confirmar com o grupo/GEVACZ os nomes reais dos Distritos Sanitários e a
+      divisão bairro -> distrito (hoje é placeholder no seed).
+- [ ] Plugar dado real de coleta assim que a Secretaria disponibilizar (basta
+      popular `coleta/models.py`, sem mudar `previsao`/`dashboard`).
+- [ ] Calibrar `LIMIAR_RISCO_MEDIO` / `LIMIAR_RISCO_ALTO` / `JANELA_HISTORICO_CICLOS`
+      com alguém da vigilância em saúde, quando houver dado real pra validar.
+- [ ] Se sobrar tempo: e-mail via webhook (ex. Resend/SendGrid) como canal
+      adicional de alerta, além da central no dashboard.
+- [ ] Visão computacional (`leitura/`) -- extra, retomar só depois do essencial
+      pronto.
+
+**Nota de correção nesta sessão:** `previsao/service.py` criava um alerta novo
+toda vez que `/previsao/recalcular` rodava e o bairro seguia em risco alto --
+rodar o botão "Recalcular agora" três vezes gerava três alertas idênticos pro
+mesmo bairro/ciclo. Corrigido com uma checagem de existência (`bairro_id` +
+`ciclo_id`) antes de inserir; coberto por
+`test_recalcular_o_mesmo_ciclo_varias_vezes_nao_duplica_alerta`.

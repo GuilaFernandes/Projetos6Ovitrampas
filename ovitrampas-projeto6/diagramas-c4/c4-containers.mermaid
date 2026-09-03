@@ -1,0 +1,63 @@
+%%{init: {'theme': 'neutral'}}%%
+C4Container
+    title Containers - Plataforma de Monitoramento de Ovitrampas
+
+    Person(tecnico, "Técnico de Laboratório")
+    Person(agente, "Agente de Campo")
+    Person(supervisor, "Supervisor de Distrito Sanitário")
+    Person(gestor, "Gestor GEVACZ")
+
+    Container_Boundary(plataforma, "Plataforma de Monitoramento") {
+        Container(app_leitura, "App de Leitura (extra)", "Aplicativo Mobile", "Captura foto da palheta e exibe a contagem sugerida pela IA — fora do núcleo do MVP nesta fase")
+        Container(app_coleta, "App de Coleta", "Aplicativo Mobile", "Registra instalação/retirada da armadilha com geolocalização")
+        Container(api, "API Backend", "Serviço de Aplicação", "Orquestra requisições, autentica usuários, agrega dados")
+        Container(ml, "Serviço de IA (extra)", "Modelo de Detecção de Imagem", "Detecta e conta ovos nas imagens das palhetas — fora do núcleo do MVP nesta fase")
+        Container(previsao, "Serviço de Previsão de Risco", "Módulo do Backend (síncrono)", "Calcula semanalmente o risco por bairro (regra estatística sobre o histórico de coletas) e gera alertas quando a contagem ultrapassa a média histórica")
+        ContainerDb(db, "Banco de Dados", "Armazenamento Estruturado", "Armazena leituras, localizações, histórico por ciclo, projeções de risco e alertas")
+        Container(storage, "Storage de Imagens (extra)", "Armazenamento de Arquivos", "Guarda as fotos originais das palhetas")
+        Container(dashboard, "Dashboard Web", "Aplicação Web", "Indicadores por bairro/ciclo e central de alertas para os supervisores de distrito")
+    }
+
+    System_Ext(clima, "Fonte de Dados Climáticos (extra)")
+
+    Rel(tecnico, app_leitura, "Usa")
+    Rel(agente, app_coleta, "Usa")
+    Rel(supervisor, dashboard, "Consulta a central de alertas")
+    Rel(gestor, dashboard, "Usa")
+    Rel(app_leitura, api, "Envia foto")
+    Rel(app_coleta, api, "Envia registro")
+    Rel(api, ml, "Solicita contagem (extra)")
+    Rel(api, previsao, "Solicita cálculo de risco e consulta alertas")
+    Rel(previsao, db, "Lê histórico de coletas; grava risco e alertas")
+    Rel(api, db, "Lê e grava dados")
+    Rel(api, storage, "Armazena/recupera imagens (extra)")
+    Rel(dashboard, api, "Consulta indicadores e central de alertas")
+    Rel(api, clima, "Consulta dados climáticos (extra)")
+
+    UpdateElementStyle(tecnico, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(agente, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(supervisor, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(gestor, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(app_leitura, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(app_coleta, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(api, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(ml, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(previsao, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(db, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(storage, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(dashboard, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(clima, $bgColor="white", $fontColor="black", $borderColor="black")
+
+    UpdateRelStyle(tecnico, app_leitura, $textColor="black", $lineColor="black")
+    UpdateRelStyle(agente, app_coleta, $textColor="black", $lineColor="black")
+    UpdateRelStyle(supervisor, dashboard, $textColor="black", $lineColor="black")
+    UpdateRelStyle(gestor, dashboard, $textColor="black", $lineColor="black")
+    UpdateRelStyle(app_leitura, api, $textColor="black", $lineColor="black")
+    UpdateRelStyle(app_coleta, api, $textColor="black", $lineColor="black")
+    UpdateRelStyle(api, ml, $textColor="black", $lineColor="black")
+    UpdateRelStyle(api, previsao, $textColor="black", $lineColor="black")
+    UpdateRelStyle(previsao, db, $textColor="black", $lineColor="black")
+    UpdateRelStyle(api, db, $textColor="black", $lineColor="black")
+    UpdateRelStyle(api, storage, $textColor="black", $lineColor="black")
+    UpdateRelStyle(dashboard, api, $textColor="black", $lineColor="black")
+    UpdateRelStyle(api, clima, $textColor="black", $lineColor="black")

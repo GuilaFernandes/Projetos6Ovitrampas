@@ -1,0 +1,58 @@
+"""Único ponto de escrita/leitura nas tabelas de coleta. `previsao` e `dashboard`
+chamam estas funções -- nunca fazem query direto nos models de coleta."""
+from sqlalchemy.orm import Session
+
+from coleta import models
+
+
+def registrar_coleta(db: Session, armadilha_codigo: str, ciclo_numero: int, contagem_ovos: int) -> models.Coleta:
+    armadilha = db.query(models.Armadilha).filter_by(codigo=armadilha_codigo).first()
+    if armadilha is None:
+        raise ValueError(f"armadilha '{armadilha_codigo}' não cadastrada")
+
+    ciclo = db.query(models.Ciclo).filter_by(numero=ciclo_numero).first()
+    if ciclo is None:
+        raise ValueError(f"ciclo numero={ciclo_numero} não cadastrado")
+
+    coleta = models.Coleta(armadilha_id=armadilha.id, ciclo_id=ciclo.id, contagem_ovos=contagem_ovos)
+    db.add(coleta)
+    db.commit()
+    db.refresh(coleta)
+    return coleta
+
+
+def listar_distritos(db: Session) -> list[models.Distrito]:
+    return db.query(models.Distrito).all()
+
+
+def listar_bairros(db: Session) -> list[models.Bairro]:
+    return db.query(models.Bairro).all()
+
+
+def listar_ciclos(db: Session) -> list[models.Ciclo]:
+    return db.query(models.Ciclo).order_by(models.Ciclo.numero).all()
+
+
+def ciclo_mais_recente(db: Session) -> models.Ciclo | None:
+    return db.query(models.Ciclo).order_by(models.Ciclo.numero.desc()).first()
+
+
+def contagem_por_bairro_e_ciclo(db: Session, bairro_id: int, ciclo_id: int) -> int:
+    """Soma a contagem de ovos de todas as armadilhas do bairro, naquele ciclo."""
+    linhas = (
+        db.query(models.Coleta.contagem_ovos)
+        .join(models.Armadilha, models.Coleta.armadilha_id == models.Armadilha.id)
+        .filter(models.Armadilha.bairro_id == bairro_id, models.Coleta.ciclo_id == ciclo_id)
+        .all()
+    )
+    return sum(v for (v,) in linhas)
+
+
+def ciclos_anteriores(db: Session, ciclo_atual: models.Ciclo, janela: int) -> list[models.Ciclo]:
+    return (
+        db.query(models.Ciclo)
+        .filter(models.Ciclo.numero < ciclo_atual.numero)
+        .order_by(models.Ciclo.numero.desc())
+        .limit(janela)
+        .all()
+    )

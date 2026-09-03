@@ -1,0 +1,35 @@
+%%{init: {'theme': 'neutral'}}%%
+C4Context
+    title Contexto - Plataforma de Monitoramento de Ovitrampas
+
+    Person(tecnico, "Técnico de Laboratório", "Recebe as palhetas e confere a contagem de ovos")
+    Person(agente, "Agente de Campo", "Instala e recolhe as ovitrampas nos bairros")
+    Person(supervisor, "Supervisor de Distrito Sanitário", "Consulta a central de alertas quando um bairro do seu distrito ultrapassa a média histórica de ovos")
+    Person(gestor, "Gestor GEVACZ", "Analisa indicadores e prioriza áreas de ação")
+
+    System(plataforma, "Plataforma de Monitoramento de Ovitrampas", "Automatiza leitura de ovos, coleta em campo, projeção semanal de risco por bairro e alertas, e geração de indicadores")
+
+    System_Ext(clima, "Fonte de Dados Climáticos", "Fornece chuva, temperatura e umidade — extra, não usada no modelo de risco simplificado do MVP")
+    System_Ext(sala, "Sala de Situação", "Sistema existente de indicadores de saúde")
+
+    Rel(tecnico, plataforma, "Envia fotos das palhetas e confirma contagens")
+    Rel(agente, plataforma, "Registra instalação/retirada das armadilhas")
+    Rel(supervisor, plataforma, "Consulta a central de alertas do seu distrito")
+    Rel(gestor, plataforma, "Consulta mapas de calor e relatórios")
+    Rel(plataforma, clima, "Consulta dados climáticos (extra)")
+    Rel(plataforma, sala, "Envia indicadores consolidados")
+
+    UpdateElementStyle(tecnico, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(agente, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(supervisor, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(gestor, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(plataforma, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(clima, $bgColor="white", $fontColor="black", $borderColor="black")
+    UpdateElementStyle(sala, $bgColor="white", $fontColor="black", $borderColor="black")
+
+    UpdateRelStyle(tecnico, plataforma, $textColor="black", $lineColor="black")
+    UpdateRelStyle(agente, plataforma, $textColor="black", $lineColor="black")
+    UpdateRelStyle(supervisor, plataforma, $textColor="black", $lineColor="black")
+    UpdateRelStyle(gestor, plataforma, $textColor="black", $lineColor="black")
+    UpdateRelStyle(plataforma, clima, $textColor="black", $lineColor="black")
+    UpdateRelStyle(plataforma, sala, $textColor="black", $lineColor="black")

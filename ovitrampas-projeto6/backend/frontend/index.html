@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ovitrampas — Painel de Risco e Alertas</title>
+<style>
+  :root {
+    --baixo: #2e7d32;
+    --medio: #ef6c00;
+    --alto: #c62828;
+    --indisponivel: #757575;
+    --borda: #ddd;
+    --fundo-linha: #fafafa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    margin: 0;
+    padding: 24px;
+    background: #f4f5f7;
+    color: #1a1a1a;
+  }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .subtitulo { color: #555; margin: 0 0 24px; font-size: 0.9rem; }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+  .btn-recalcular {
+    background: #1565c0;
+    color: white;
+  }
+  .btn-recalcular:disabled { background: #9fa8da; cursor: wait; }
+  select {
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--borda);
+    font-size: 0.85rem;
+  }
+  #status-msg { font-size: 0.85rem; color: #555; }
+  .card {
+    background: white;
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin-bottom: 24px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  .card h2 {
+    font-size: 1.05rem;
+    margin: 0 0 4px;
+  }
+  .card .desc { color: #666; font-size: 0.82rem; margin: 0 0 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borda); }
+  th { color: #444; font-weight: 600; background: var(--fundo-linha); }
+  tr:hover td { background: #f7f9ff; }
+  .pill {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: white;
+    text-transform: uppercase;
+  }
+  .pill.baixo { background: var(--baixo); }
+  .pill.medio { background: var(--medio); }
+  .pill.alto { background: var(--alto); }
+  .pill.indisponivel { background: var(--indisponivel); }
+  .status-select { font-size: 0.78rem; padding: 4px 6px; }
+  .vazio { color: #888; font-style: italic; padding: 12px 0; }
+</style>
+</head>
+<body>
+  <h1>Plataforma de Monitoramento de Ovitrampas</h1>
+  <p class="subtitulo">
+    Risco semanal por bairro (regra estatística, não é modelo de ML — ver
+    <code>backend/README.md</code>) e central de alertas por distrito sanitário.
+  </p>
+
+  <div class="toolbar">
+    <button class="btn-recalcular" id="btn-recalcular">Recalcular agora</button>
+    <label for="filtro-distrito" style="font-size:0.85rem;color:#444;">Filtrar central de alertas por distrito:</label>
+    <select id="filtro-distrito"><option value="">Todos os distritos</option></select>
+    <span id="status-msg"></span>
+  </div>
+
+  <div class="card">
+    <h2>Central de Alertas</h2>
+    <p class="desc">Bairros com risco alto no ciclo mais recente, mais recentes primeiro. Um supervisor de distrito usa esta tela para decidir onde agir.</p>
+    <div id="alertas-container"><p class="vazio">Carregando…</p></div>
+  </div>
+
+  <div class="card">
+    <h2>Risco por Bairro</h2>
+    <p class="desc">Último cálculo do modelo preditivo semanal para cada bairro (razão = contagem do ciclo atual ÷ média histórica).</p>
+    <div id="risco-container"><p class="vazio">Carregando…</p></div>
+  </div>
+
+<script>
+const API = ""; // mesma origem (servido pelo próprio FastAPI)
+
+let bairrosPorId = {};
+let distritosPorId = {};
+
+const NIVEL_LABEL = {
+  baixo: "Baixo",
+  medio: "Médio",
+  alto: "Alto",
+  indisponivel: "Indisponível",
+};
+
+const STATUS_ALERTA = ["novo", "visto", "em_acao", "resolvido"];
+
+async function buscarJson(caminho, opcoes) {
+  const resp = await fetch(API + caminho, opcoes);
+  if (!resp.ok) throw new Error(`${caminho} -> HTTP ${resp.status}`);
+  return resp.json();
+}
+
+function formatarNumero(valor, casas = 1) {
+  if (valor === null || valor === undefined) return "—";
+  return Number(valor).toFixed(casas);
+}
+
+async function carregarReferencias() {
+  const [distritos, bairros] = await Promise.all([
+    buscarJson("/coleta/distritos"),
+    buscarJson("/coleta/bairros"),
+  ]);
+  distritosPorId = Object.fromEntries(distritos.map((d) => [d.id, d.nome]));
+  bairrosPorId = Object.fromEntries(bairros.map((b) => [b.id, b]));
+
+  const select = document.getElementById("filtro-distrito");
+  for (const d of distritos) {
+    const opt = document.createElement("option");
+    opt.value = d.id;
+    opt.textContent = d.nome;
+    select.appendChild(opt);
+  }
+}
+
+function nomeBairro(id) {
+  return bairrosPorId[id]?.nome ?? `#${id}`;
+}
+
+function nomeDistritoDoBairro(bairroId) {
+  const distritoId = bairrosPorId[bairroId]?.distrito_id;
+  return distritosPorId[distritoId] ?? "—";
+}
+
+async function carregarAlertas() {
+  const distritoSelecionado = document.getElementById("filtro-distrito").value;
+  const query = distritoSelecionado ? `?distrito_id=${distritoSelecionado}` : "";
+  const alertas = await buscarJson(`/dashboard/central-de-alertas${query}`);
+  const container = document.getElementById("alertas-container");
+
+  if (alertas.length === 0) {
+    container.innerHTML = '<p class="vazio">Nenhum alerta no momento.</p>';
+    return;
+  }
+
+  const linhas = alertas.map((a) => `
+    <tr data-alerta-id="${a.id}">
+      <td>${nomeDistritoDoBairro(a.bairro_id)}</td>
+      <td>${nomeBairro(a.bairro_id)}</td>
+      <td>${a.contagem_atual}</td>
+      <td>${formatarNumero(a.media_historica)}</td>
+      <td>${formatarNumero(a.razao, 2)}×</td>
+      <td>${new Date(a.criado_em).toLocaleString("pt-BR")}</td>
+      <td>
+        <select class="status-select" data-alerta-id="${a.id}">
+          ${STATUS_ALERTA.map((s) => `<option value="${s}" ${s === a.status ? "selected" : ""}>${s}</option>`).join("")}
+        </select>
+      </td>
+    </tr>
+  `).join("");
+
+  container.innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>Distrito</th><th>Bairro</th><th>Contagem atual</th>
+          <th>Média histórica</th><th>Razão</th><th>Criado em</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody>${linhas}</tbody>
+    </table>
+  `;
+
+  container.querySelectorAll(".status-select").forEach((select) => {
+    select.addEventListener("change", async (ev) => {
+      const alertaId = ev.target.dataset.alertaId;
+      const novoStatus = ev.target.value;
+      try {
+        await buscarJson(`/previsao/alertas/${alertaId}/status?novo_status=${novoStatus}`, { method: "POST" });
+        mostrarStatus(`Alerta #${alertaId} marcado como "${novoStatus}".`);
+      } catch (err) {
+        mostrarStatus(`Erro ao atualizar alerta #${alertaId}: ${err.message}`, true);
+      }
+    });
+  });
+}
+
+async function carregarRisco() {
+  const riscos = await buscarJson("/dashboard/risco-por-bairro");
+  const container = document.getElementById("risco-container");
+
+  if (riscos.length === 0) {
+    container.innerHTML = '<p class="vazio">Nenhum cálculo de risco ainda — clique em "Recalcular agora".</p>';
+    return;
+  }
+
+  const ordenados = [...riscos].sort((a, b) => nomeBairro(a.bairro_id).localeCompare(nomeBairro(b.bairro_id)));
+
+  const linhas = ordenados.map((r) => `
+    <tr>
+      <td>${nomeDistritoDoBairro(r.bairro_id)}</td>
+      <td>${nomeBairro(r.bairro_id)}</td>
+      <td>${r.contagem_atual}</td>
+      <td>${formatarNumero(r.media_historica)}</td>
+      <td>${r.ciclos_considerados}</td>
+      <td>${formatarNumero(r.razao, 2)}×</td>
+      <td><span class="pill ${r.nivel_risco}">${NIVEL_LABEL[r.nivel_risco] ?? r.nivel_risco}</span></td>
+    </tr>
+  `).join("");
+
+  container.innerHTML = `
+    <table>
+      <thead>
+        <tr>
+          <th>Distrito</th><th>Bairro</th><th>Contagem atual</th>
+          <th>Média histórica</th><th>Ciclos considerados</th><th>Razão</th><th>Risco</th>
+        </tr>
+      </thead>
+      <tbody>${linhas}</tbody>
+    </table>
+  `;
+}
+
+function mostrarStatus(msg, erro = false) {
+  const el = document.getElementById("status-msg");
+  el.textContent = msg;
+  el.style.color = erro ? "#c62828" : "#555";
+}
+
+async function atualizarTudo() {
+  await Promise.all([carregarAlertas(), carregarRisco()]);
+}
+
+document.getElementById("btn-recalcular").addEventListener("click", async (ev) => {
+  const botao = ev.target;
+  botao.disabled = true;
+  mostrarStatus("Recalculando…");
+  try {
+    const resultado = await buscarJson("/previsao/recalcular", { method: "POST" });
+    mostrarStatus(`Recalculado: ${resultado.bairros_recalculados} bairro(s).`);
+    await atualizarTudo();
+  } catch (err) {
+    mostrarStatus(`Erro ao recalcular: ${err.message}`, true);
+  } finally {
+    botao.disabled = false;
+  }
+});
+
+document.getElementById("filtro-distrito").addEventListener("change", carregarAlertas);
+
+(async function iniciar() {
+  try {
+    await carregarReferencias();
+    await atualizarTudo();
+  } catch (err) {
+    mostrarStatus(`Erro ao carregar dados: ${err.message}`, true);
+  }
+})();
+</script>
+</body>
+</html>
