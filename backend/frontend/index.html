@@ -6,139 +6,371 @@
 <title>Ovitrampas — Painel de Risco e Alertas</title>
 <style>
   :root {
-    --baixo: #2e7d32;
-    --medio: #ef6c00;
-    --alto: #c62828;
-    --indisponivel: #757575;
-    --borda: #ddd;
-    --fundo-linha: #fafafa;
+    --bg: #f5f6fa;
+    --surface: #ffffff;
+    --border: #e5e7eb;
+    --border-soft: #eef0f3;
+    --text: #1a1d23;
+    --text-muted: #6b7280;
+    --text-faint: #9aa1ac;
+
+    --primary: #2f5fd6;
+    --primary-hover: #2650b8;
+    --primary-soft: #eaf0ff;
+
+    --risco-baixo: #1c8a4b;
+    --risco-baixo-bg: #e8f7ee;
+    --risco-medio: #b3690a;
+    --risco-medio-bg: #fdf1e0;
+    --risco-alto: #c62828;
+    --risco-alto-bg: #fdeaea;
+    --risco-indisponivel: #6b7280;
+    --risco-indisponivel-bg: #f0f1f3;
+
+    --radius-lg: 14px;
+    --radius-md: 9px;
+    --radius-sm: 6px;
+    --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.05);
   }
+
   * { box-sizing: border-box; }
+
   body {
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     margin: 0;
-    padding: 24px;
-    background: #f4f5f7;
-    color: #1a1a1a;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
   }
-  h1 { font-size: 1.4rem; margin: 0 0 4px; }
-  .subtitulo { color: #555; margin: 0 0 24px; font-size: 0.9rem; }
+
+  .pagina {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 28px 24px 64px;
+  }
+
+  header.topo {
+    margin-bottom: 24px;
+  }
+
+  h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin: 0 0 6px;
+  }
+
+  .subtitulo {
+    color: var(--text-muted);
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    max-width: 62ch;
+  }
+
+  .subtitulo code {
+    background: var(--border-soft);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.85em;
+  }
+
+  /* ---------- KPIs ---------- */
+  .kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin: 24px 0;
+  }
+
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 14px 16px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .kpi .kpi-valor {
+    font-size: 1.6rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+
+  .kpi .kpi-rotulo {
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    margin-top: 4px;
+  }
+
+  .kpi.acento-alto .kpi-valor { color: var(--risco-alto); }
+  .kpi.acento-primario .kpi-valor { color: var(--primary); }
+
+  /* ---------- Toolbar ---------- */
   .toolbar {
     display: flex;
     align-items: center;
-    gap: 12px;
-    margin-bottom: 20px;
+    gap: 14px;
+    margin-bottom: 24px;
     flex-wrap: wrap;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 12px 16px;
+    box-shadow: var(--shadow-sm);
   }
+
+  .toolbar .campo-filtro {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.83rem;
+    color: var(--text-muted);
+    margin-left: auto;
+  }
+
+  /* ---------- Controles ---------- */
   button {
     cursor: pointer;
-    border: none;
-    border-radius: 6px;
-    padding: 8px 14px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    padding: 9px 16px;
     font-size: 0.85rem;
     font-weight: 600;
+    font-family: inherit;
+    transition: background-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
   }
-  .btn-recalcular {
-    background: #1565c0;
+
+  .btn-primario {
+    background: var(--primary);
     color: white;
   }
-  .btn-recalcular:disabled { background: #9fa8da; cursor: wait; }
-  select {
-    padding: 7px 10px;
-    border-radius: 6px;
-    border: 1px solid var(--borda);
+  .btn-primario:hover:not(:disabled) { background: var(--primary-hover); }
+  .btn-primario:disabled { opacity: 0.55; cursor: wait; }
+
+  select, input[type="number"] {
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
     font-size: 0.85rem;
+    font-family: inherit;
+    color: var(--text);
+    background: var(--surface);
   }
-  #status-msg { font-size: 0.85rem; color: #555; }
+  select:focus, input:focus {
+    outline: 2px solid var(--primary-soft);
+    border-color: var(--primary);
+  }
+
+  /* ---------- Status inline ---------- */
+  #status-msg {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    min-height: 1.2em;
+    transition: color 0.15s ease;
+  }
+  #status-msg.erro { color: var(--risco-alto); font-weight: 600; }
+
+  /* ---------- Cards ---------- */
   .card {
-    background: white;
-    border-radius: 10px;
-    padding: 18px 20px;
-    margin-bottom: 24px;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 20px 22px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow-sm);
   }
+
+  .card-cabecalho {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 4px;
+  }
+
   .card h2 {
-    font-size: 1.05rem;
-    margin: 0 0 4px;
-  }
-  .card .desc { color: #666; font-size: 0.82rem; margin: 0 0 14px; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--borda); }
-  th { color: #444; font-weight: 600; background: var(--fundo-linha); }
-  tr:hover td { background: #f7f9ff; }
-  .pill {
-    display: inline-block;
-    padding: 2px 10px;
-    border-radius: 999px;
-    font-size: 0.78rem;
+    font-size: 1rem;
     font-weight: 700;
-    color: white;
-    text-transform: uppercase;
+    margin: 0;
   }
-  .pill.baixo { background: var(--baixo); }
-  .pill.medio { background: var(--medio); }
-  .pill.alto { background: var(--alto); }
-  .pill.indisponivel { background: var(--indisponivel); }
-  .status-select { font-size: 0.78rem; padding: 4px 6px; }
-  .vazio { color: #888; font-style: italic; padding: 12px 0; }
+
+  .card .contagem-badge {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    background: var(--border-soft);
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .card .desc {
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    margin: 4px 0 16px;
+    line-height: 1.5;
+  }
+
+  /* ---------- Formulário de coleta ---------- */
   .form-linha {
     display: flex;
     align-items: flex-end;
-    gap: 12px;
+    gap: 14px;
     flex-wrap: wrap;
   }
   .form-linha label {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    font-size: 0.8rem;
-    color: #444;
+    gap: 5px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-muted);
   }
-  .form-linha input {
-    padding: 7px 10px;
-    border-radius: 6px;
-    border: 1px solid var(--borda);
+  .form-linha input[type="number"] { width: 96px; }
+
+  /* ---------- Tabelas ---------- */
+  .tabela-wrap { overflow-x: auto; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+
+  th, td {
+    text-align: left;
+    padding: 10px 12px;
+    white-space: nowrap;
+  }
+
+  thead th {
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border-bottom: 1px solid var(--border);
+  }
+
+  tbody tr { border-bottom: 1px solid var(--border-soft); }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover td { background: #fafbfd; }
+
+  td.col-bairro { font-weight: 600; }
+  td.col-muted { color: var(--text-muted); }
+
+  /* ---------- Pills de nível de risco ---------- */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px 3px 8px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+  .pill::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .pill.baixo { background: var(--risco-baixo-bg); color: var(--risco-baixo); }
+  .pill.medio { background: var(--risco-medio-bg); color: var(--risco-medio); }
+  .pill.alto { background: var(--risco-alto-bg); color: var(--risco-alto); }
+  .pill.indisponivel { background: var(--risco-indisponivel-bg); color: var(--risco-indisponivel); }
+
+  .status-select {
+    font-size: 0.78rem;
+    padding: 5px 8px;
+    font-weight: 600;
+  }
+
+  /* ---------- Estados vazio / carregando ---------- */
+  .estado-vazio {
+    color: var(--text-faint);
     font-size: 0.85rem;
-    width: 100px;
+    padding: 20px 4px;
+    text-align: center;
+  }
+
+  @media (max-width: 720px) {
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+    .toolbar .campo-filtro { margin-left: 0; width: 100%; }
+    th, td { white-space: normal; }
   }
 </style>
 </head>
 <body>
-  <h1>Plataforma de Monitoramento de Ovitrampas</h1>
-  <p class="subtitulo">
-    Risco semanal por bairro (regra estatística, não é modelo de ML — ver
-    <code>backend/README.md</code>) e central de alertas por distrito sanitário.
-  </p>
+<div class="pagina">
+
+  <header class="topo">
+    <h1>Plataforma de Monitoramento de Ovitrampas</h1>
+    <p class="subtitulo">
+      Risco semanal por bairro (regra estatística, não é modelo de ML — ver
+      <code>backend/README.md</code>) e central de alertas por distrito sanitário.
+    </p>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi">
+      <div class="kpi-valor" id="kpi-bairros">—</div>
+      <div class="kpi-rotulo">Bairros monitorados</div>
+    </div>
+    <div class="kpi acento-alto">
+      <div class="kpi-valor" id="kpi-risco-alto">—</div>
+      <div class="kpi-rotulo">Bairros em risco alto</div>
+    </div>
+    <div class="kpi acento-primario">
+      <div class="kpi-valor" id="kpi-alertas">—</div>
+      <div class="kpi-rotulo">Alertas ativos</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-valor" id="kpi-atualizado">—</div>
+      <div class="kpi-rotulo">Última atualização</div>
+    </div>
+  </section>
 
   <div class="toolbar">
-    <button class="btn-recalcular" id="btn-recalcular">Recalcular agora</button>
-    <label for="filtro-distrito" style="font-size:0.85rem;color:#444;">Filtrar central de alertas por distrito:</label>
-    <select id="filtro-distrito"><option value="">Todos os distritos</option></select>
+    <button class="btn-primario" id="btn-recalcular">Recalcular agora</button>
+    <div class="campo-filtro">
+      <label for="filtro-distrito">Filtrar alertas por distrito</label>
+      <select id="filtro-distrito"><option value="">Todos os distritos</option></select>
+    </div>
     <span id="status-msg"></span>
   </div>
 
   <div class="card">
-    <h2>Registrar Coleta</h2>
+    <div class="card-cabecalho">
+      <h2>Registrar Coleta</h2>
+    </div>
     <p class="desc">Digitação manual da contagem de ovos de uma palheta, por armadilha e ciclo. Reenviar a mesma armadilha/ciclo corrige a contagem já registrada.</p>
     <form id="form-coleta" class="form-linha">
       <label>Armadilha <select id="coleta-armadilha" required></select></label>
       <label>Ciclo <select id="coleta-ciclo" required></select></label>
       <label>Ovos <input id="coleta-contagem" type="number" min="0" value="0" required /></label>
-      <button type="submit" class="btn-recalcular">Registrar</button>
+      <button type="submit" class="btn-primario">Registrar</button>
     </form>
   </div>
 
   <div class="card">
-    <h2>Central de Alertas</h2>
+    <div class="card-cabecalho">
+      <h2>Central de Alertas</h2>
+      <span class="contagem-badge" id="badge-alertas"></span>
+    </div>
     <p class="desc">Bairros com risco alto no ciclo mais recente, mais recentes primeiro. Um supervisor de distrito usa esta tela para decidir onde agir.</p>
-    <div id="alertas-container"><p class="vazio">Carregando…</p></div>
+    <div id="alertas-container"><p class="estado-vazio">Carregando…</p></div>
   </div>
 
   <div class="card">
-    <h2>Risco por Bairro</h2>
+    <div class="card-cabecalho">
+      <h2>Risco por Bairro</h2>
+      <span class="contagem-badge" id="badge-risco"></span>
+    </div>
     <p class="desc">Último cálculo do modelo preditivo semanal para cada bairro (razão = contagem do ciclo atual ÷ média histórica).</p>
-    <div id="risco-container"><p class="vazio">Carregando…</p></div>
+    <div id="risco-container"><p class="estado-vazio">Carregando…</p></div>
   </div>
+
+</div>
 
 <script>
 const API = ""; // mesma origem (servido pelo próprio FastAPI)
@@ -213,25 +445,38 @@ function nomeDistritoDoBairro(bairroId) {
   return distritosPorId[distritoId] ?? "—";
 }
 
+function atualizarKpis(riscos, alertas) {
+  document.getElementById("kpi-bairros").textContent = riscos.length;
+  document.getElementById("kpi-risco-alto").textContent = riscos.filter((r) => r.nivel_risco === "alto").length;
+  document.getElementById("kpi-alertas").textContent = alertas.length;
+  document.getElementById("kpi-atualizado").textContent = new Date().toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 async function carregarAlertas() {
   const distritoSelecionado = document.getElementById("filtro-distrito").value;
   const query = distritoSelecionado ? `?distrito_id=${distritoSelecionado}` : "";
   const alertas = await buscarJson(`/dashboard/central-de-alertas${query}`);
   const container = document.getElementById("alertas-container");
+  document.getElementById("badge-alertas").textContent = alertas.length
+    ? `${alertas.length} ativo${alertas.length > 1 ? "s" : ""}`
+    : "";
 
   if (alertas.length === 0) {
-    container.innerHTML = '<p class="vazio">Nenhum alerta no momento.</p>';
-    return;
+    container.innerHTML = '<p class="estado-vazio">Nenhum alerta no momento.</p>';
+    return alertas;
   }
 
   const linhas = alertas.map((a) => `
     <tr data-alerta-id="${a.id}">
-      <td>${nomeDistritoDoBairro(a.bairro_id)}</td>
-      <td>${nomeBairro(a.bairro_id)}</td>
+      <td class="col-muted">${nomeDistritoDoBairro(a.bairro_id)}</td>
+      <td class="col-bairro">${nomeBairro(a.bairro_id)}</td>
       <td>${a.contagem_atual}</td>
-      <td>${formatarNumero(a.media_historica)}</td>
+      <td class="col-muted">${formatarNumero(a.media_historica)}</td>
       <td>${formatarNumero(a.razao, 2)}×</td>
-      <td>${new Date(a.criado_em).toLocaleString("pt-BR")}</td>
+      <td class="col-muted">${new Date(a.criado_em).toLocaleString("pt-BR")}</td>
       <td>
         <select class="status-select" data-alerta-id="${a.id}">
           ${STATUS_ALERTA.map((s) => `<option value="${s}" ${s === a.status ? "selected" : ""}>${s}</option>`).join("")}
@@ -241,15 +486,17 @@ async function carregarAlertas() {
   `).join("");
 
   container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>Distrito</th><th>Bairro</th><th>Contagem atual</th>
-          <th>Média histórica</th><th>Razão</th><th>Criado em</th><th>Status</th>
-        </tr>
-      </thead>
-      <tbody>${linhas}</tbody>
-    </table>
+    <div class="tabela-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Distrito</th><th>Bairro</th><th>Contagem atual</th>
+            <th>Média histórica</th><th>Razão</th><th>Criado em</th><th>Status</th>
+          </tr>
+        </thead>
+        <tbody>${linhas}</tbody>
+      </table>
+    </div>
   `;
 
   container.querySelectorAll(".status-select").forEach((select) => {
@@ -259,57 +506,68 @@ async function carregarAlertas() {
       try {
         await buscarJson(`/previsao/alertas/${alertaId}/status?novo_status=${novoStatus}`, { method: "POST" });
         mostrarStatus(`Alerta #${alertaId} marcado como "${novoStatus}".`);
+        if (novoStatus === "resolvido") await carregarAlertas();
       } catch (err) {
         mostrarStatus(`Erro ao atualizar alerta #${alertaId}: ${err.message}`, true);
       }
     });
   });
+
+  return alertas;
 }
 
 async function carregarRisco() {
   const riscos = await buscarJson("/dashboard/risco-por-bairro");
   const container = document.getElementById("risco-container");
+  document.getElementById("badge-risco").textContent = riscos.length
+    ? `${riscos.length} bairro${riscos.length > 1 ? "s" : ""}`
+    : "";
 
   if (riscos.length === 0) {
-    container.innerHTML = '<p class="vazio">Nenhum cálculo de risco ainda — clique em "Recalcular agora".</p>';
-    return;
+    container.innerHTML = '<p class="estado-vazio">Nenhum cálculo de risco ainda — clique em "Recalcular agora".</p>';
+    return riscos;
   }
 
   const ordenados = [...riscos].sort((a, b) => nomeBairro(a.bairro_id).localeCompare(nomeBairro(b.bairro_id)));
 
   const linhas = ordenados.map((r) => `
     <tr>
-      <td>${nomeDistritoDoBairro(r.bairro_id)}</td>
-      <td>${nomeBairro(r.bairro_id)}</td>
+      <td class="col-muted">${nomeDistritoDoBairro(r.bairro_id)}</td>
+      <td class="col-bairro">${nomeBairro(r.bairro_id)}</td>
       <td>${r.contagem_atual}</td>
-      <td>${formatarNumero(r.media_historica)}</td>
-      <td>${r.ciclos_considerados}</td>
+      <td class="col-muted">${formatarNumero(r.media_historica)}</td>
+      <td class="col-muted">${r.ciclos_considerados}</td>
       <td>${formatarNumero(r.razao, 2)}×</td>
       <td><span class="pill ${r.nivel_risco}">${NIVEL_LABEL[r.nivel_risco] ?? r.nivel_risco}</span></td>
     </tr>
   `).join("");
 
   container.innerHTML = `
-    <table>
-      <thead>
-        <tr>
-          <th>Distrito</th><th>Bairro</th><th>Contagem atual</th>
-          <th>Média histórica</th><th>Ciclos considerados</th><th>Razão</th><th>Risco</th>
-        </tr>
-      </thead>
-      <tbody>${linhas}</tbody>
-    </table>
+    <div class="tabela-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Distrito</th><th>Bairro</th><th>Contagem atual</th>
+            <th>Média histórica</th><th>Ciclos considerados</th><th>Razão</th><th>Risco</th>
+          </tr>
+        </thead>
+        <tbody>${linhas}</tbody>
+      </table>
+    </div>
   `;
+
+  return riscos;
 }
 
 function mostrarStatus(msg, erro = false) {
   const el = document.getElementById("status-msg");
   el.textContent = msg;
-  el.style.color = erro ? "#c62828" : "#555";
+  el.classList.toggle("erro", erro);
 }
 
 async function atualizarTudo() {
-  await Promise.all([carregarAlertas(), carregarRisco()]);
+  const [alertas, riscos] = await Promise.all([carregarAlertas(), carregarRisco()]);
+  atualizarKpis(riscos, alertas);
 }
 
 document.getElementById("btn-recalcular").addEventListener("click", async (ev) => {
