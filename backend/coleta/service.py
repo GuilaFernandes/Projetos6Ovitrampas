@@ -1,5 +1,6 @@
 """Único ponto de escrita/leitura nas tabelas de coleta. `previsao` e `dashboard`
 chamam estas funções -- nunca fazem query direto nos models de coleta."""
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from coleta import models
@@ -14,8 +15,15 @@ def registrar_coleta(db: Session, armadilha_codigo: str, ciclo_numero: int, cont
     if ciclo is None:
         raise ValueError(f"ciclo numero={ciclo_numero} não cadastrado")
 
-    coleta = models.Coleta(armadilha_id=armadilha.id, ciclo_id=ciclo.id, contagem_ovos=contagem_ovos)
-    db.add(coleta)
+    # É uma palheta por armadilha por ciclo: reenviar o registro corrige a contagem
+    # em vez de inserir outra linha, que inflaria o total do bairro naquele ciclo.
+    coleta = db.query(models.Coleta).filter_by(armadilha_id=armadilha.id, ciclo_id=ciclo.id).first()
+    if coleta is None:
+        coleta = models.Coleta(armadilha_id=armadilha.id, ciclo_id=ciclo.id, contagem_ovos=contagem_ovos)
+        db.add(coleta)
+    else:
+        coleta.contagem_ovos = contagem_ovos
+
     db.commit()
     db.refresh(coleta)
     return coleta
@@ -29,6 +37,10 @@ def listar_bairros(db: Session) -> list[models.Bairro]:
     return db.query(models.Bairro).all()
 
 
+def listar_armadilhas(db: Session) -> list[models.Armadilha]:
+    return db.query(models.Armadilha).order_by(models.Armadilha.codigo).all()
+
+
 def listar_ciclos(db: Session) -> list[models.Ciclo]:
     return db.query(models.Ciclo).order_by(models.Ciclo.numero).all()
 
@@ -39,13 +51,12 @@ def ciclo_mais_recente(db: Session) -> models.Ciclo | None:
 
 def contagem_por_bairro_e_ciclo(db: Session, bairro_id: int, ciclo_id: int) -> int:
     """Soma a contagem de ovos de todas as armadilhas do bairro, naquele ciclo."""
-    linhas = (
-        db.query(models.Coleta.contagem_ovos)
+    return (
+        db.query(func.coalesce(func.sum(models.Coleta.contagem_ovos), 0))
         .join(models.Armadilha, models.Coleta.armadilha_id == models.Armadilha.id)
         .filter(models.Armadilha.bairro_id == bairro_id, models.Coleta.ciclo_id == ciclo_id)
-        .all()
+        .scalar()
     )
-    return sum(v for (v,) in linhas)
 
 
 def ciclos_anteriores(db: Session, ciclo_atual: models.Ciclo, janela: int) -> list[models.Ciclo]:

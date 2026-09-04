@@ -35,16 +35,24 @@ server -- montada como estático pelo próprio FastAPI (`main.py`, via
 Decisão consistente com a skill do projeto (web responsivo único, sem
 apps/servidores separados, prazo de 1 mês).
 
-Mostra as duas telas que provam a feature no pitch:
+Mostra as três telas que provam o fluxo no pitch:
+- **Registrar Coleta** -- digitação manual da contagem de ovos por armadilha e
+  ciclo (`POST /coleta/registros`), que é o item "app/tela de coleta" do MVP.
 - **Central de Alertas** -- filtra por distrito, deixa marcar
   novo/visto/em_acao/resolvido (chama `POST /previsao/alertas/{id}/status`).
+  Alertas resolvidos saem da lista, como o supervisor espera.
 - **Risco por Bairro** -- último cálculo do modelo, com o nível de risco em
   destaque (`GET /dashboard/risco-por-bairro`).
 
 Pra mostrar nome de bairro/distrito em vez de só ID, foram adicionados
-`GET /coleta/distritos` e reaproveitado `GET /coleta/bairros` -- o frontend
-junta os nomes no cliente; nenhuma tabela nova, nenhum módulo passou a
-escrever fora do que já escrevia.
+`GET /coleta/distritos` e `GET /coleta/armadilhas` e reaproveitados
+`GET /coleta/bairros` e `GET /coleta/ciclos` -- o frontend junta os nomes no
+cliente; nenhuma tabela nova, nenhum módulo passou a escrever fora do que já
+escrevia.
+
+As leituras de risco/alertas vivem só em `dashboard/` (é o módulo que agrega
+dado pra tela); `previsao/` expõe apenas as ações (`POST /previsao/recalcular` e
+`POST /previsao/alertas/{id}/status`).
 
 ## Testes
 
@@ -107,6 +115,8 @@ Pra demo/pitch, use `POST /previsao/recalcular` em vez de esperar uma semana.
       zero, limiares exatos) -- `tests/test_previsao_service.py`.
 - [x] Tela de dashboard consumindo `central-de-alertas` e `risco-por-bairro`
       -- `frontend/index.html`, montada pelo próprio `main.py`.
+- [x] Tela de coleta (digitação manual da contagem por armadilha/ciclo) --
+      último item do MVP que só existia como endpoint, sem tela.
 - [ ] Confirmar com o grupo/GEVACZ os nomes reais dos Distritos Sanitários e a
       divisão bairro -> distrito (hoje é placeholder no seed).
 - [ ] Plugar dado real de coleta assim que a Secretaria disponibilizar (basta
@@ -117,6 +127,11 @@ Pra demo/pitch, use `POST /previsao/recalcular` em vez de esperar uma semana.
       adicional de alerta, além da central no dashboard.
 - [ ] Visão computacional (`leitura/`) -- extra, retomar só depois do essencial
       pronto.
+
+**Reenviar uma coleta corrige, não soma.** `registrar_coleta` grava uma linha por
+armadilha/ciclo: mandar a mesma armadilha e ciclo de novo atualiza a contagem em
+vez de inserir outra linha. Sem isso, um duplo clique na tela de coleta inflaria
+o total do bairro naquele ciclo e o risco calculado sairia errado.
 
 **Nota de correção nesta sessão:** `previsao/service.py` criava um alerta novo
 toda vez que `/previsao/recalcular` rodava e o bairro seguia em risco alto --

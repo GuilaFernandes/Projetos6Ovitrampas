@@ -25,6 +25,11 @@ def bairros(db: Session = Depends(get_db)):
     return service.listar_bairros(db)
 
 
+@router.get("/armadilhas", response_model=list[schemas.ArmadilhaOut])
+def armadilhas(db: Session = Depends(get_db)):
+    return service.listar_armadilhas(db)
+
+
 @router.get("/ciclos", response_model=list[schemas.CicloOut])
 def ciclos(db: Session = Depends(get_db)):
     return service.listar_ciclos(db)

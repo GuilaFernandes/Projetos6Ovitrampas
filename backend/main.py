@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -11,16 +12,19 @@ from shared.database import Base, engine
 
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="Plataforma de Monitoramento de Ovitrampas -- MVP")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    agendador = iniciar_agendador()
+    yield
+    agendador.shutdown()
+
+
+app = FastAPI(title="Plataforma de Monitoramento de Ovitrampas -- MVP", lifespan=lifespan)
 
 app.include_router(coleta_router)
 app.include_router(previsao_router)
 app.include_router(dashboard_router)
-
-
-@app.on_event("startup")
-def _startup():
-    iniciar_agendador()
 
 
 @app.get("/api")

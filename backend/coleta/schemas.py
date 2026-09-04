@@ -1,46 +1,42 @@
 from datetime import date
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from shared.schemas import ORMSchema
 
 
 class ColetaCreate(BaseModel):
     armadilha_codigo: str
     ciclo_numero: int
-    contagem_ovos: int
+    contagem_ovos: int = Field(ge=0)
 
 
-class ColetaOut(BaseModel):
+class ColetaOut(ORMSchema):
     id: int
     armadilha_id: int
     ciclo_id: int
     contagem_ovos: int
 
-    class Config:
-        from_attributes = True
 
-
-class DistritoOut(BaseModel):
+class DistritoOut(ORMSchema):
     id: int
     nome: str
 
-    class Config:
-        from_attributes = True
 
-
-class BairroOut(BaseModel):
+class BairroOut(ORMSchema):
     id: int
     nome: str
     distrito_id: int
 
-    class Config:
-        from_attributes = True
+
+class ArmadilhaOut(ORMSchema):
+    id: int
+    codigo: str
+    bairro_id: int
 
 
-class CicloOut(BaseModel):
+class CicloOut(ORMSchema):
     id: int
     numero: int
     data_inicio: date
     data_fim: date
-
-    class Config:
-        from_attributes = True

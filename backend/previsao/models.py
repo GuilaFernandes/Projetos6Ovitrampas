@@ -2,10 +2,26 @@
 
 `previsao` NUNCA escreve nas tabelas de `coleta` (só lê, via coleta/service.py).
 """
+from enum import Enum
+
 from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String
 from sqlalchemy.sql import func
 
 from shared.database import Base
+
+
+class NivelRisco(str, Enum):
+    INDISPONIVEL = "indisponivel"  # histórico insuficiente -- nunca inventar um número
+    BAIXO = "baixo"
+    MEDIO = "medio"
+    ALTO = "alto"  # dispara alerta
+
+
+class StatusAlerta(str, Enum):
+    NOVO = "novo"
+    VISTO = "visto"
+    EM_ACAO = "em_acao"
+    RESOLVIDO = "resolvido"
 
 
 class RiscoBairro(Base):
@@ -22,7 +38,7 @@ class RiscoBairro(Base):
     media_historica = Column(Float, nullable=True)  # None = histórico insuficiente (cold start)
     ciclos_considerados = Column(Integer, nullable=False)
     razao = Column(Float, nullable=True)  # contagem_atual / media_historica
-    nivel_risco = Column(String, nullable=False)  # indisponivel | baixo | medio | alto
+    nivel_risco = Column(String, nullable=False)
     calculado_em = Column(DateTime, server_default=func.now())
 
 
@@ -41,5 +57,5 @@ class Alerta(Base):
     contagem_atual = Column(Integer, nullable=False)
     media_historica = Column(Float, nullable=False)
     razao = Column(Float, nullable=False)
-    status = Column(String, nullable=False, default="novo")  # novo | visto | em_acao | resolvido
+    status = Column(String, nullable=False, default=StatusAlerta.NOVO)
     criado_em = Column(DateTime, server_default=func.now())

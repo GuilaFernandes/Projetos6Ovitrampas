@@ -81,6 +81,26 @@
   .pill.indisponivel { background: var(--indisponivel); }
   .status-select { font-size: 0.78rem; padding: 4px 6px; }
   .vazio { color: #888; font-style: italic; padding: 12px 0; }
+  .form-linha {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .form-linha label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.8rem;
+    color: #444;
+  }
+  .form-linha input {
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--borda);
+    font-size: 0.85rem;
+    width: 100px;
+  }
 </style>
 </head>
 <body>
@@ -95,6 +115,17 @@
     <label for="filtro-distrito" style="font-size:0.85rem;color:#444;">Filtrar central de alertas por distrito:</label>
     <select id="filtro-distrito"><option value="">Todos os distritos</option></select>
     <span id="status-msg"></span>
+  </div>
+
+  <div class="card">
+    <h2>Registrar Coleta</h2>
+    <p class="desc">Digitação manual da contagem de ovos de uma palheta, por armadilha e ciclo. Reenviar a mesma armadilha/ciclo corrige a contagem já registrada.</p>
+    <form id="form-coleta" class="form-linha">
+      <label>Armadilha <select id="coleta-armadilha" required></select></label>
+      <label>Ciclo <select id="coleta-ciclo" required></select></label>
+      <label>Ovos <input id="coleta-contagem" type="number" min="0" value="0" required /></label>
+      <button type="submit" class="btn-recalcular">Registrar</button>
+    </form>
   </div>
 
   <div class="card">
@@ -135,21 +166,42 @@ function formatarNumero(valor, casas = 1) {
   return Number(valor).toFixed(casas);
 }
 
+function preencherSelect(elementoId, itens, valorDe, rotuloDe) {
+  const select = document.getElementById(elementoId);
+  for (const item of itens) {
+    const opt = document.createElement("option");
+    opt.value = valorDe(item);
+    opt.textContent = rotuloDe(item);
+    select.appendChild(opt);
+  }
+  return select;
+}
+
 async function carregarReferencias() {
-  const [distritos, bairros] = await Promise.all([
+  const [distritos, bairros, armadilhas, ciclos] = await Promise.all([
     buscarJson("/coleta/distritos"),
     buscarJson("/coleta/bairros"),
+    buscarJson("/coleta/armadilhas"),
+    buscarJson("/coleta/ciclos"),
   ]);
   distritosPorId = Object.fromEntries(distritos.map((d) => [d.id, d.nome]));
   bairrosPorId = Object.fromEntries(bairros.map((b) => [b.id, b]));
 
-  const select = document.getElementById("filtro-distrito");
-  for (const d of distritos) {
-    const opt = document.createElement("option");
-    opt.value = d.id;
-    opt.textContent = d.nome;
-    select.appendChild(opt);
-  }
+  preencherSelect("filtro-distrito", distritos, (d) => d.id, (d) => d.nome);
+  preencherSelect(
+    "coleta-armadilha",
+    armadilhas,
+    (a) => a.codigo,
+    (a) => `${a.codigo} — ${nomeBairro(a.bairro_id)}`,
+  );
+  const seletorCiclo = preencherSelect(
+    "coleta-ciclo",
+    ciclos,
+    (c) => c.numero,
+    (c) => `Ciclo ${c.numero}`,
+  );
+  // ciclos vêm em ordem crescente; o mais recente é o que o agente está registrando.
+  seletorCiclo.selectedIndex = seletorCiclo.options.length - 1;
 }
 
 function nomeBairro(id) {
@@ -276,6 +328,27 @@ document.getElementById("btn-recalcular").addEventListener("click", async (ev) =
 });
 
 document.getElementById("filtro-distrito").addEventListener("change", carregarAlertas);
+
+document.getElementById("form-coleta").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const registro = {
+    armadilha_codigo: document.getElementById("coleta-armadilha").value,
+    ciclo_numero: Number(document.getElementById("coleta-ciclo").value),
+    contagem_ovos: Number(document.getElementById("coleta-contagem").value),
+  };
+  try {
+    await buscarJson("/coleta/registros", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(registro),
+    });
+    mostrarStatus(
+      `Coleta registrada (${registro.armadilha_codigo}, ciclo ${registro.ciclo_numero}, ${registro.contagem_ovos} ovos). Clique em "Recalcular agora" para atualizar o risco.`,
+    );
+  } catch (err) {
+    mostrarStatus(`Erro ao registrar coleta: ${err.message}`, true);
+  }
+});
 
 (async function iniciar() {
   try {

@@ -21,4 +21,4 @@ def central_de_alertas(distrito_id: int | None = None, db: Session = Depends(get
     """Tela que o supervisor de distrito confere: alertas não resolvidos, mais
     recentes primeiro. Este endpoint É o "canal de alerta" do MVP -- sem
     WhatsApp/e-mail nesta fase (ver README)."""
-    return previsao_service.listar_alertas(db, status=None, distrito_id=distrito_id)
+    return previsao_service.listar_alertas(db, distrito_id=distrito_id)

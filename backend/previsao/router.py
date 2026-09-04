@@ -1,7 +1,10 @@
+"""Ações do módulo de previsão. As leituras (risco e alertas) são expostas pelo
+`dashboard/`, que é quem agrega dado pra tela -- não duplicamos aqui."""
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from previsao import schemas, service
+from previsao import service
+from previsao.models import StatusAlerta
 from shared.database import get_db
 
 router = APIRouter(prefix="/previsao", tags=["previsao"])
@@ -15,18 +18,8 @@ def recalcular(db: Session = Depends(get_db)):
     return {"bairros_recalculados": len(resultados)}
 
 
-@router.get("/risco", response_model=list[schemas.RiscoBairroOut])
-def risco_atual(db: Session = Depends(get_db)):
-    return service.listar_risco_mais_recente(db)
-
-
-@router.get("/alertas", response_model=list[schemas.AlertaOut])
-def alertas(status: str | None = None, db: Session = Depends(get_db)):
-    return service.listar_alertas(db, status=status)
-
-
 @router.post("/alertas/{alerta_id}/status")
-def atualizar_status_alerta(alerta_id: int, novo_status: str, db: Session = Depends(get_db)):
+def atualizar_status_alerta(alerta_id: int, novo_status: StatusAlerta, db: Session = Depends(get_db)):
     alerta = service.marcar_status_alerta(db, alerta_id, novo_status)
     if alerta is None:
         raise HTTPException(status_code=404, detail="alerta não encontrado")
