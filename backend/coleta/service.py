@@ -59,6 +59,19 @@ def contagem_por_bairro_e_ciclo(db: Session, bairro_id: int, ciclo_id: int) -> i
     )
 
 
+def contagem_de_todos_bairros_no_ciclo(db: Session, ciclo_numero: int) -> dict[int, int]:
+    """{bairro_id: contagem total} de um ciclo, numa consulta só (usado pelo mapa)."""
+    linhas = (
+        db.query(models.Armadilha.bairro_id, func.coalesce(func.sum(models.Coleta.contagem_ovos), 0))
+        .join(models.Coleta, models.Coleta.armadilha_id == models.Armadilha.id)
+        .join(models.Ciclo, models.Coleta.ciclo_id == models.Ciclo.id)
+        .filter(models.Ciclo.numero == ciclo_numero)
+        .group_by(models.Armadilha.bairro_id)
+        .all()
+    )
+    return {bairro_id: int(total) for bairro_id, total in linhas}
+
+
 def ciclos_anteriores(db: Session, ciclo_atual: models.Ciclo, janela: int) -> list[models.Ciclo]:
     return (
         db.query(models.Ciclo)

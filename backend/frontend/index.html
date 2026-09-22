@@ -2,374 +2,322 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Ovitrampas — Painel de Risco e Alertas</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#1f3d36" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>Ovitrampas</title>
 <style>
   :root {
-    --bg: #f5f6fa;
-    --surface: #ffffff;
-    --border: #e5e7eb;
-    --border-soft: #eef0f3;
-    --text: #1a1d23;
-    --text-muted: #6b7280;
-    --text-faint: #9aa1ac;
+    --fundo: #f3efe6;
+    --papel: #fffdf8;
+    --linha: #e4ddcc;
+    --tinta: #1d2622;
+    --tinta-2: #5d675f;
+    --tinta-3: #8f978d;
 
-    --primary: #2f5fd6;
-    --primary-hover: #2650b8;
-    --primary-soft: #eaf0ff;
+    --mata: #1f3d36;
+    --mata-2: #2c554b;
+    --folha: #d9e6d3;
 
-    --risco-baixo: #1c8a4b;
-    --risco-baixo-bg: #e8f7ee;
-    --risco-medio: #b3690a;
-    --risco-medio-bg: #fdf1e0;
-    --risco-alto: #c62828;
-    --risco-alto-bg: #fdeaea;
-    --risco-indisponivel: #6b7280;
-    --risco-indisponivel-bg: #f0f1f3;
+    --baixo: #3f8a5a;
+    --baixo-bg: #e1efe3;
+    --medio: #c98a1b;
+    --medio-bg: #f7ead0;
+    --alto: #c2432f;
+    --alto-bg: #f7dfd8;
+    --nd: #8f978d;
+    --nd-bg: #e9e6dc;
 
-    --radius-lg: 14px;
-    --radius-md: 9px;
-    --radius-sm: 6px;
-    --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.05);
+    --raio: 18px;
+    --barra: 64px;
   }
 
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body { height: 100%; }
 
   body {
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     margin: 0;
-    background: var(--bg);
-    color: var(--text);
+    background: #d8d2c2;
+    color: var(--tinta);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
 
-  .pagina {
-    max-width: 1080px;
+  /* moldura: no celular ocupa a tela toda; em tela grande vira um "aparelho" centralizado */
+  .app {
+    position: relative;
+    max-width: 460px;
+    height: 100dvh;
     margin: 0 auto;
-    padding: 28px 24px 64px;
-  }
-
-  header.topo {
-    margin-bottom: 24px;
-  }
-
-  h1 {
-    font-size: 1.5rem;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    margin: 0 0 6px;
-  }
-
-  .subtitulo {
-    color: var(--text-muted);
-    margin: 0;
-    font-size: 0.9rem;
-    line-height: 1.5;
-    max-width: 62ch;
-  }
-
-  .subtitulo code {
-    background: var(--border-soft);
-    padding: 1px 5px;
-    border-radius: 4px;
-    font-size: 0.85em;
-  }
-
-  /* ---------- KPIs ---------- */
-  .kpis {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 14px;
-    margin: 24px 0;
-  }
-
-  .kpi {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    padding: 14px 16px;
-    box-shadow: var(--shadow-sm);
-  }
-
-  .kpi .kpi-valor {
-    font-size: 1.6rem;
-    font-weight: 700;
-    line-height: 1.1;
-    letter-spacing: -0.02em;
-  }
-
-  .kpi .kpi-rotulo {
-    color: var(--text-muted);
-    font-size: 0.78rem;
-    margin-top: 4px;
-  }
-
-  .kpi.acento-alto .kpi-valor { color: var(--risco-alto); }
-  .kpi.acento-primario .kpi-valor { color: var(--primary); }
-
-  /* ---------- Toolbar ---------- */
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin-bottom: 24px;
-    flex-wrap: wrap;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    padding: 12px 16px;
-    box-shadow: var(--shadow-sm);
-  }
-
-  .toolbar .campo-filtro {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.83rem;
-    color: var(--text-muted);
-    margin-left: auto;
-  }
-
-  /* ---------- Controles ---------- */
-  button {
-    cursor: pointer;
-    border: 1px solid transparent;
-    border-radius: var(--radius-sm);
-    padding: 9px 16px;
-    font-size: 0.85rem;
-    font-weight: 600;
-    font-family: inherit;
-    transition: background-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
-  }
-
-  .btn-primario {
-    background: var(--primary);
-    color: white;
-  }
-  .btn-primario:hover:not(:disabled) { background: var(--primary-hover); }
-  .btn-primario:disabled { opacity: 0.55; cursor: wait; }
-
-  select, input[type="number"] {
-    padding: 8px 10px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    font-size: 0.85rem;
-    font-family: inherit;
-    color: var(--text);
-    background: var(--surface);
-  }
-  select:focus, input:focus {
-    outline: 2px solid var(--primary-soft);
-    border-color: var(--primary);
-  }
-
-  /* ---------- Status inline ---------- */
-  #status-msg {
-    font-size: 0.82rem;
-    color: var(--text-muted);
-    min-height: 1.2em;
-    transition: color 0.15s ease;
-  }
-  #status-msg.erro { color: var(--risco-alto); font-weight: 600; }
-
-  /* ---------- Cards ---------- */
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    padding: 20px 22px;
-    margin-bottom: 20px;
-    box-shadow: var(--shadow-sm);
-  }
-
-  .card-cabecalho {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 4px;
-  }
-
-  .card h2 {
-    font-size: 1rem;
-    font-weight: 700;
-    margin: 0;
-  }
-
-  .card .contagem-badge {
-    font-size: 0.75rem;
-    color: var(--text-muted);
-    background: var(--border-soft);
-    padding: 2px 9px;
-    border-radius: 999px;
-    font-weight: 600;
-    white-space: nowrap;
-  }
-
-  .card .desc {
-    color: var(--text-muted);
-    font-size: 0.82rem;
-    margin: 4px 0 16px;
-    line-height: 1.5;
-  }
-
-  /* ---------- Formulário de coleta ---------- */
-  .form-linha {
-    display: flex;
-    align-items: flex-end;
-    gap: 14px;
-    flex-wrap: wrap;
-  }
-  .form-linha label {
+    background: var(--fundo);
     display: flex;
     flex-direction: column;
-    gap: 5px;
-    font-size: 0.78rem;
-    font-weight: 600;
-    color: var(--text-muted);
+    overflow: hidden;
   }
-  .form-linha input[type="number"] { width: 96px; }
-
-  /* ---------- Tabelas ---------- */
-  .tabela-wrap { overflow-x: auto; }
-
-  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
-
-  th, td {
-    text-align: left;
-    padding: 10px 12px;
-    white-space: nowrap;
+  @media (min-width: 520px) {
+    body { display: grid; place-items: center; }
+    .app { height: min(880px, 96dvh); border-radius: 34px; box-shadow: 0 20px 60px rgba(40, 32, 12, .25); }
   }
 
-  thead th {
-    color: var(--text-muted);
-    font-weight: 600;
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    border-bottom: 1px solid var(--border);
+  /* ---------- topo ---------- */
+  .topo {
+    background: var(--mata);
+    color: #f4f1e6;
+    padding: calc(env(safe-area-inset-top) + 16px) 20px 20px;
+    border-radius: 0 0 26px 26px;
+    flex-shrink: 0;
+  }
+  .topo-linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .marca { display: flex; align-items: center; gap: 10px; }
+  .marca svg { width: 30px; height: 30px; }
+  .marca b { font-size: 1.15rem; letter-spacing: .01em; }
+  .marca small { display: block; font-size: .72rem; opacity: .7; margin-top: 1px; }
+
+  .btn-icone {
+    width: 44px; height: 44px; border-radius: 14px; border: 0;
+    background: rgba(255,255,255,.12); color: inherit;
+    display: grid; place-items: center; cursor: pointer;
+  }
+  .btn-icone:active { background: rgba(255,255,255,.22); }
+  .btn-icone svg { width: 22px; height: 22px; }
+  .btn-icone.girando svg { animation: gira .8s linear infinite; }
+  @keyframes gira { to { transform: rotate(360deg); } }
+
+  .resumo { display: flex; gap: 10px; margin-top: 18px; }
+  .resumo div {
+    flex: 1; background: rgba(255,255,255,.09); border-radius: 14px; padding: 10px 12px;
+  }
+  .resumo b { display: block; font-size: 1.45rem; line-height: 1.1; }
+  .resumo span { font-size: .7rem; opacity: .75; }
+  .resumo .alerta b { color: #ffb4a3; }
+
+  /* ---------- conteúdo ---------- */
+  main { flex: 1; overflow-y: auto; padding: 16px 16px 24px; overscroll-behavior: contain; }
+  .aba { display: none; }
+  .aba.ativa { display: block; }
+
+  h2 { font-size: 1.05rem; margin: 4px 4px 4px; }
+  .dica { color: var(--tinta-2); font-size: .82rem; line-height: 1.45; margin: 0 4px 14px; }
+
+  select, input {
+    font: inherit; color: var(--tinta);
+    width: 100%; min-height: 48px; padding: 0 14px;
+    background: var(--papel); border: 1.5px solid var(--linha); border-radius: 14px;
+    appearance: none; -webkit-appearance: none;
+  }
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235d675f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 14px center; padding-right: 38px;
+  }
+  select:focus, input:focus { outline: 0; border-color: var(--mata-2); box-shadow: 0 0 0 3px var(--folha); }
+
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 4px 12px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex-shrink: 0; border: 1.5px solid var(--linha); background: var(--papel); color: var(--tinta-2);
+    border-radius: 999px; padding: 8px 14px; font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer;
+  }
+  .chip.on { background: var(--mata); border-color: var(--mata); color: #f4f1e6; }
+
+  /* ---------- cartões de lista ---------- */
+  .lista { display: flex; flex-direction: column; gap: 10px; }
+  .item {
+    position: relative; background: var(--papel); border-radius: var(--raio);
+    padding: 14px 14px 14px 20px; box-shadow: 0 1px 0 var(--linha);
+    overflow: hidden;
+  }
+  .item::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--cor, var(--nd)); }
+  .item.alto { --cor: var(--alto); }
+  .item.medio { --cor: var(--medio); }
+  .item.baixo { --cor: var(--baixo); }
+  .item.indisponivel { --cor: var(--nd); }
+
+  .item-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .item-nome { font-weight: 700; font-size: 1rem; }
+  .item-sub { color: var(--tinta-3); font-size: .76rem; margin-top: 2px; }
+
+  .selo { flex-shrink: 0; font-size: .72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+  .selo.alto { background: var(--alto-bg); color: var(--alto); }
+  .selo.medio { background: var(--medio-bg); color: #8f5f0b; }
+  .selo.baixo { background: var(--baixo-bg); color: #2c6a43; }
+  .selo.indisponivel { background: var(--nd-bg); color: var(--tinta-2); }
+
+  .numeros { display: flex; gap: 18px; margin-top: 12px; }
+  .numeros div { font-size: .7rem; color: var(--tinta-3); }
+  .numeros b { display: block; font-size: 1.05rem; color: var(--tinta); margin-top: 1px; }
+
+  .status-linha { display: flex; gap: 6px; margin-top: 14px; }
+  .status-linha button {
+    flex: 1; min-height: 38px; border: 1.5px solid var(--linha); background: transparent; color: var(--tinta-2);
+    border-radius: 11px; font: inherit; font-size: .74rem; font-weight: 600; cursor: pointer;
+  }
+  .status-linha button.on { background: var(--mata); border-color: var(--mata); color: #f4f1e6; }
+
+  .vazio { text-align: center; color: var(--tinta-3); padding: 36px 16px; font-size: .9rem; }
+
+  /* ---------- formulário ---------- */
+  .form { display: flex; flex-direction: column; gap: 14px; background: var(--papel); padding: 18px; border-radius: var(--raio); }
+  .form label > span { display: block; font-size: .76rem; font-weight: 700; color: var(--tinta-2); margin: 0 2px 6px; }
+  .contador { display: flex; align-items: center; gap: 10px; }
+  .contador button {
+    width: 52px; height: 52px; flex-shrink: 0; border-radius: 16px; border: 1.5px solid var(--linha);
+    background: var(--fundo); font-size: 1.5rem; color: var(--mata); cursor: pointer;
+  }
+  .contador button:active { background: var(--folha); }
+  .contador input { text-align: center; font-size: 1.5rem; font-weight: 700; height: 52px; }
+
+  .btn-grande {
+    min-height: 54px; border: 0; border-radius: 16px; background: var(--mata); color: #f4f1e6;
+    font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer;
+  }
+  .btn-grande:active { background: var(--mata-2); }
+  .btn-grande:disabled { opacity: .55; }
+
+  /* ---------- barra inferior ---------- */
+  nav {
+    flex-shrink: 0; height: calc(var(--barra) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+    background: var(--papel); border-top: 1px solid var(--linha); display: flex;
+  }
+  nav button {
+    flex: 1; border: 0; background: none; color: var(--tinta-3); font: inherit; font-size: .7rem; font-weight: 600;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; position: relative;
+  }
+  nav button svg { width: 24px; height: 24px; }
+  nav button.ativa { color: var(--mata); }
+  nav button.ativa::before { content: ""; position: absolute; top: 0; width: 34px; height: 3px; border-radius: 0 0 3px 3px; background: var(--mata); }
+  .pontinho {
+    position: absolute; top: 8px; left: calc(50% + 7px); min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
+    background: var(--alto); color: #fff; font-size: .62rem; display: none; place-items: center;
   }
 
-  tbody tr { border-bottom: 1px solid var(--border-soft); }
-  tbody tr:last-child { border-bottom: none; }
-  tbody tr:hover td { background: #fafbfd; }
+  /* ---------- mapa ---------- */
+  .mapa-caixa { background: var(--papel); border-radius: var(--raio); padding: 8px; margin-top: 12px; }
+  #mapa-svg { display: block; width: 100%; height: auto; touch-action: manipulation; }
+  #mapa-svg path { stroke: var(--papel); stroke-width: 1.2; stroke-linejoin: round; cursor: pointer; fill: var(--nd-bg); }
+  #mapa-svg path.sel { stroke: var(--tinta); stroke-width: 3; }
+  #mapa-svg path.alto { fill: var(--alto); }
+  #mapa-svg path.medio { fill: var(--medio); }
+  #mapa-svg path.baixo { fill: var(--baixo); }
+  #mapa-svg path.indisponivel { fill: var(--nd-bg); }
+  #mapa-svg path.c0 { fill: #ece7d8; }
+  #mapa-svg path.c1 { fill: #e8cf9a; }
+  #mapa-svg path.c2 { fill: #dba25a; }
+  #mapa-svg path.c3 { fill: #c56a3a; }
+  #mapa-svg path.c4 { fill: #8f2f22; }
+  .legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 8px 4px; font-size: .74rem; color: var(--tinta-2); }
+  .legenda i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  #mapa-detalhe { margin-top: 12px; }
 
-  td.col-bairro { font-weight: 600; }
-  td.col-muted { color: var(--text-muted); }
-
-  /* ---------- Pills de nível de risco ---------- */
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 10px 3px 8px;
-    border-radius: 999px;
-    font-size: 0.74rem;
-    font-weight: 700;
+  /* ---------- aviso ---------- */
+  #aviso {
+    position: absolute; left: 16px; right: 16px; bottom: calc(var(--barra) + env(safe-area-inset-bottom) + 12px);
+    background: var(--tinta); color: #f4f1e6; padding: 13px 16px; border-radius: 14px; font-size: .86rem; line-height: 1.35;
+    opacity: 0; transform: translateY(10px); pointer-events: none; transition: .2s; z-index: 5;
   }
-  .pill::before {
-    content: "";
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-  }
-  .pill.baixo { background: var(--risco-baixo-bg); color: var(--risco-baixo); }
-  .pill.medio { background: var(--risco-medio-bg); color: var(--risco-medio); }
-  .pill.alto { background: var(--risco-alto-bg); color: var(--risco-alto); }
-  .pill.indisponivel { background: var(--risco-indisponivel-bg); color: var(--risco-indisponivel); }
-
-  .status-select {
-    font-size: 0.78rem;
-    padding: 5px 8px;
-    font-weight: 600;
-  }
-
-  /* ---------- Estados vazio / carregando ---------- */
-  .estado-vazio {
-    color: var(--text-faint);
-    font-size: 0.85rem;
-    padding: 20px 4px;
-    text-align: center;
-  }
-
-  @media (max-width: 720px) {
-    .kpis { grid-template-columns: repeat(2, 1fr); }
-    .toolbar .campo-filtro { margin-left: 0; width: 100%; }
-    th, td { white-space: normal; }
-  }
+  #aviso.on { opacity: 1; transform: none; }
+  #aviso.erro { background: var(--alto); }
 </style>
 </head>
 <body>
-<div class="pagina">
+<div class="app">
 
   <header class="topo">
-    <h1>Plataforma de Monitoramento de Ovitrampas</h1>
-    <p class="subtitulo">
-      Risco semanal por bairro (regra estatística, não é modelo de ML — ver
-      <code>backend/README.md</code>) e central de alertas por distrito sanitário.
-    </p>
+    <div class="topo-linha">
+      <div class="marca">
+        <svg viewBox="0 0 32 32" fill="none" stroke="#d9e6d3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3c5 6 8 10 8 14a8 8 0 0 1-16 0c0-4 3-8 8-14Z"/><path d="M12 18a4 4 0 0 0 4 4"/></svg>
+        <div><b>Ovitrampas</b><small>Vigilância · Recife</small></div>
+      </div>
+      <button class="btn-icone" id="btn-recalcular" aria-label="Recalcular risco">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
+      </button>
+    </div>
+    <div class="resumo">
+      <div><b id="kpi-bairros">—</b><span>bairros</span></div>
+      <div class="alerta"><b id="kpi-risco-alto">—</b><span>risco alto</span></div>
+      <div><b id="kpi-alertas">—</b><span>alertas</span></div>
+      <div><b id="kpi-atualizado">—</b><span>atualizado</span></div>
+    </div>
   </header>
 
-  <section class="kpis">
-    <div class="kpi">
-      <div class="kpi-valor" id="kpi-bairros">—</div>
-      <div class="kpi-rotulo">Bairros monitorados</div>
-    </div>
-    <div class="kpi acento-alto">
-      <div class="kpi-valor" id="kpi-risco-alto">—</div>
-      <div class="kpi-rotulo">Bairros em risco alto</div>
-    </div>
-    <div class="kpi acento-primario">
-      <div class="kpi-valor" id="kpi-alertas">—</div>
-      <div class="kpi-rotulo">Alertas ativos</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-valor" id="kpi-atualizado">—</div>
-      <div class="kpi-rotulo">Última atualização</div>
-    </div>
-  </section>
+  <main>
+    <!-- ALERTAS -->
+    <section class="aba ativa" id="aba-alertas">
+      <h2>Alertas</h2>
+      <p class="dica">Bairros com risco alto no ciclo mais recente. Marque o andamento de cada um.</p>
+      <label><select id="filtro-distrito"><option value="">Todos os distritos</option></select></label>
+      <div style="height:12px"></div>
+      <div id="alertas-container" class="lista"><p class="vazio">Carregando…</p></div>
+    </section>
 
-  <div class="toolbar">
-    <button class="btn-primario" id="btn-recalcular">Recalcular agora</button>
-    <div class="campo-filtro">
-      <label for="filtro-distrito">Filtrar alertas por distrito</label>
-      <select id="filtro-distrito"><option value="">Todos os distritos</option></select>
-    </div>
-    <span id="status-msg"></span>
-  </div>
+    <!-- RISCO -->
+    <section class="aba" id="aba-risco">
+      <h2>Risco por bairro</h2>
+      <p class="dica">Contagem do ciclo atual comparada com a média dos ciclos anteriores.</p>
+      <input id="busca-bairro" type="search" placeholder="Buscar bairro…" />
+      <div style="height:12px"></div>
+      <div class="chips" id="chips-risco">
+        <button class="chip on" data-nivel="">Todos</button>
+        <button class="chip" data-nivel="alto">Alto</button>
+        <button class="chip" data-nivel="medio">Médio</button>
+        <button class="chip" data-nivel="baixo">Baixo</button>
+        <button class="chip" data-nivel="indisponivel">Indisponível</button>
+      </div>
+      <div id="risco-container" class="lista"><p class="vazio">Carregando…</p></div>
+    </section>
 
-  <div class="card">
-    <div class="card-cabecalho">
-      <h2>Registrar Coleta</h2>
-    </div>
-    <p class="desc">Digitação manual da contagem de ovos de uma palheta, por armadilha e ciclo. Reenviar a mesma armadilha/ciclo corrige a contagem já registrada.</p>
-    <form id="form-coleta" class="form-linha">
-      <label>Armadilha <select id="coleta-armadilha" required></select></label>
-      <label>Ciclo <select id="coleta-ciclo" required></select></label>
-      <label>Ovos <input id="coleta-contagem" type="number" min="0" value="0" required /></label>
-      <button type="submit" class="btn-primario">Registrar</button>
-    </form>
-  </div>
+    <!-- MAPA -->
+    <section class="aba" id="aba-mapa">
+      <h2>Mapa</h2>
+      <p class="dica">Toque num bairro para ver os números. Escolha um ciclo para ver a contagem daquele período.</p>
+      <label><select id="mapa-modo"></select></label>
+      <div class="mapa-caixa">
+        <svg id="mapa-svg" viewBox="0 0 1000 1000" role="img" aria-label="Mapa dos bairros do Recife"></svg>
+        <div class="legenda" id="mapa-legenda"></div>
+      </div>
+      <div id="mapa-detalhe"></div>
+    </section>
 
-  <div class="card">
-    <div class="card-cabecalho">
-      <h2>Central de Alertas</h2>
-      <span class="contagem-badge" id="badge-alertas"></span>
-    </div>
-    <p class="desc">Bairros com risco alto no ciclo mais recente, mais recentes primeiro. Um supervisor de distrito usa esta tela para decidir onde agir.</p>
-    <div id="alertas-container"><p class="estado-vazio">Carregando…</p></div>
-  </div>
+    <!-- COLETA -->
+    <section class="aba" id="aba-coleta">
+      <h2>Registrar coleta</h2>
+      <p class="dica">Digite a contagem de ovos da palheta. Se enviar a mesma armadilha e ciclo de novo, o valor anterior é corrigido.</p>
+      <form id="form-coleta" class="form">
+        <label><span>Bairro</span><select id="coleta-bairro" required></select></label>
+        <label><span>Armadilha</span><select id="coleta-armadilha" required></select></label>
+        <label><span>Ciclo</span><select id="coleta-ciclo" required></select></label>
+        <label><span>Ovos contados</span>
+          <div class="contador">
+            <button type="button" id="menos" aria-label="Menos um">−</button>
+            <input id="coleta-contagem" type="number" inputmode="numeric" min="0" value="0" required />
+            <button type="button" id="mais" aria-label="Mais um">+</button>
+          </div>
+        </label>
+        <button type="submit" class="btn-grande" id="btn-registrar">Registrar coleta</button>
+      </form>
+    </section>
+  </main>
 
-  <div class="card">
-    <div class="card-cabecalho">
-      <h2>Risco por Bairro</h2>
-      <span class="contagem-badge" id="badge-risco"></span>
-    </div>
-    <p class="desc">Último cálculo do modelo preditivo semanal para cada bairro (razão = contagem do ciclo atual ÷ média histórica).</p>
-    <div id="risco-container"><p class="estado-vazio">Carregando…</p></div>
-  </div>
+  <div id="aviso" role="status"></div>
 
+  <nav>
+    <button class="ativa" data-aba="alertas">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a2 2 0 0 0 3.4 0"/></svg>
+      Alertas<span class="pontinho" id="pontinho"></span>
+    </button>
+    <button data-aba="risco">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/></svg>
+      Bairros
+    </button>
+    <button data-aba="mapa">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+      Mapa
+    </button>
+    <button data-aba="coleta">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h4"/></svg>
+      Coleta
+    </button>
+  </nav>
 </div>
 
 <script>
@@ -377,15 +325,22 @@ const API = ""; // mesma origem (servido pelo próprio FastAPI)
 
 let bairrosPorId = {};
 let distritosPorId = {};
+let armadilhas = [];
+let riscos = [];
 
-const NIVEL_LABEL = {
-  baixo: "Baixo",
-  medio: "Médio",
-  alto: "Alto",
-  indisponivel: "Indisponível",
-};
+const NIVEL_LABEL = { baixo: "Baixo", medio: "Médio", alto: "Alto", indisponivel: "Indisponível" };
+const STATUS_ALERTA = [
+  ["novo", "Novo"],
+  ["visto", "Visto"],
+  ["em_acao", "Em ação"],
+  ["resolvido", "Resolvido"],
+];
 
-const STATUS_ALERTA = ["novo", "visto", "em_acao", "resolvido"];
+const $ = (id) => document.getElementById(id);
+
+function esc(texto) {
+  return String(texto).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
 
 async function buscarJson(caminho, opcoes) {
   const resp = await fetch(API + caminho, opcoes);
@@ -395,22 +350,49 @@ async function buscarJson(caminho, opcoes) {
 
 function formatarNumero(valor, casas = 1) {
   if (valor === null || valor === undefined) return "—";
-  return Number(valor).toFixed(casas);
+  return Number(valor).toFixed(casas).replace(".", ",");
 }
 
-function preencherSelect(elementoId, itens, valorDe, rotuloDe) {
-  const select = document.getElementById(elementoId);
+let timerAviso;
+function mostrarStatus(msg, erro = false) {
+  const el = $("aviso");
+  el.textContent = msg;
+  el.classList.toggle("erro", erro);
+  el.classList.add("on");
+  clearTimeout(timerAviso);
+  timerAviso = setTimeout(() => el.classList.remove("on"), erro ? 5000 : 3200);
+}
+
+/* ---------- abas ---------- */
+document.querySelectorAll("nav button").forEach((b) =>
+  b.addEventListener("click", () => {
+    document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("ativa", x === b));
+    document.querySelectorAll(".aba").forEach((a) => a.classList.toggle("ativa", a.id === `aba-${b.dataset.aba}`));
+    document.querySelector("main").scrollTop = 0;
+  }),
+);
+
+/* ---------- referências ---------- */
+function nomeBairro(id) { return bairrosPorId[id]?.nome ?? `#${id}`; }
+function nomeDistritoDoBairro(id) { return distritosPorId[bairrosPorId[id]?.distrito_id] ?? "—"; }
+
+function preencher(select, itens, valorDe, rotuloDe) {
+  select.innerHTML = "";
   for (const item of itens) {
     const opt = document.createElement("option");
     opt.value = valorDe(item);
     opt.textContent = rotuloDe(item);
     select.appendChild(opt);
   }
-  return select;
+}
+
+function armadilhasDoBairro() {
+  const bairroId = Number($("coleta-bairro").value);
+  preencher($("coleta-armadilha"), armadilhas.filter((a) => a.bairro_id === bairroId), (a) => a.codigo, (a) => a.codigo);
 }
 
 async function carregarReferencias() {
-  const [distritos, bairros, armadilhas, ciclos] = await Promise.all([
+  const [distritos, bairros, arms, ciclos] = await Promise.all([
     buscarJson("/coleta/distritos"),
     buscarJson("/coleta/bairros"),
     buscarJson("/coleta/armadilhas"),
@@ -418,193 +400,332 @@ async function carregarReferencias() {
   ]);
   distritosPorId = Object.fromEntries(distritos.map((d) => [d.id, d.nome]));
   bairrosPorId = Object.fromEntries(bairros.map((b) => [b.id, b]));
+  armadilhas = arms;
 
-  preencherSelect("filtro-distrito", distritos, (d) => d.id, (d) => d.nome);
-  preencherSelect(
-    "coleta-armadilha",
-    armadilhas,
-    (a) => a.codigo,
-    (a) => `${a.codigo} — ${nomeBairro(a.bairro_id)}`,
-  );
-  const seletorCiclo = preencherSelect(
-    "coleta-ciclo",
-    ciclos,
-    (c) => c.numero,
-    (c) => `Ciclo ${c.numero}`,
-  );
-  // ciclos vêm em ordem crescente; o mais recente é o que o agente está registrando.
-  seletorCiclo.selectedIndex = seletorCiclo.options.length - 1;
-}
+  const opcaoTodos = '<option value="">Todos os distritos</option>';
+  $("filtro-distrito").innerHTML = opcaoTodos;
+  for (const d of distritos) $("filtro-distrito").insertAdjacentHTML("beforeend", `<option value="${d.id}">${esc(d.nome)}</option>`);
 
-function nomeBairro(id) {
-  return bairrosPorId[id]?.nome ?? `#${id}`;
-}
+  const ordenados = [...bairros].sort((a, b) => a.nome.localeCompare(b.nome));
+  preencher($("coleta-bairro"), ordenados, (b) => b.id, (b) => b.nome);
+  armadilhasDoBairro();
 
-function nomeDistritoDoBairro(bairroId) {
-  const distritoId = bairrosPorId[bairroId]?.distrito_id;
-  return distritosPorId[distritoId] ?? "—";
-}
+  $("mapa-modo").innerHTML = '<option value="risco">Risco atual (último ciclo)</option>';
+  for (const c of [...ciclos].reverse()) {
+    const data = c.data_inicio ? ` · ${new Date(c.data_inicio + "T00:00").toLocaleDateString("pt-BR")}` : "";
+    $("mapa-modo").insertAdjacentHTML("beforeend", `<option value="${c.numero}">Contagem · Ciclo ${c.numero}${data}</option>`);
+  }
 
-function atualizarKpis(riscos, alertas) {
-  document.getElementById("kpi-bairros").textContent = riscos.length;
-  document.getElementById("kpi-risco-alto").textContent = riscos.filter((r) => r.nivel_risco === "alto").length;
-  document.getElementById("kpi-alertas").textContent = alertas.length;
-  document.getElementById("kpi-atualizado").textContent = new Date().toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
+  preencher($("coleta-ciclo"), [...ciclos].reverse(), (c) => c.numero, (c) => {
+    const data = c.data_inicio ? ` · ${new Date(c.data_inicio + "T00:00").toLocaleDateString("pt-BR")}` : "";
+    return `Ciclo ${c.numero}${data}`;
   });
 }
 
+/* ---------- resumo do topo ---------- */
+function atualizarKpis(alertas) {
+  $("kpi-bairros").textContent = riscos.length;
+  $("kpi-risco-alto").textContent = riscos.filter((r) => r.nivel_risco === "alto").length;
+  $("kpi-alertas").textContent = alertas.length;
+  $("kpi-atualizado").textContent = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  const p = $("pontinho");
+  p.textContent = alertas.length;
+  p.style.display = alertas.length ? "grid" : "none";
+}
+
+/* ---------- alertas ---------- */
 async function carregarAlertas() {
-  const distritoSelecionado = document.getElementById("filtro-distrito").value;
-  const query = distritoSelecionado ? `?distrito_id=${distritoSelecionado}` : "";
+  const distrito = $("filtro-distrito").value;
+  const query = distrito ? `?distrito_id=${distrito}` : "";
   const alertas = await buscarJson(`/dashboard/central-de-alertas${query}`);
-  const container = document.getElementById("alertas-container");
-  document.getElementById("badge-alertas").textContent = alertas.length
-    ? `${alertas.length} ativo${alertas.length > 1 ? "s" : ""}`
-    : "";
+  const container = $("alertas-container");
 
   if (alertas.length === 0) {
-    container.innerHTML = '<p class="estado-vazio">Nenhum alerta no momento.</p>';
+    container.innerHTML = '<p class="vazio">Nenhum alerta no momento. 🌿</p>';
     return alertas;
   }
 
-  const linhas = alertas.map((a) => `
-    <tr data-alerta-id="${a.id}">
-      <td class="col-muted">${nomeDistritoDoBairro(a.bairro_id)}</td>
-      <td class="col-bairro">${nomeBairro(a.bairro_id)}</td>
-      <td>${a.contagem_atual}</td>
-      <td class="col-muted">${formatarNumero(a.media_historica)}</td>
-      <td>${formatarNumero(a.razao, 2)}×</td>
-      <td class="col-muted">${new Date(a.criado_em).toLocaleString("pt-BR")}</td>
-      <td>
-        <select class="status-select" data-alerta-id="${a.id}">
-          ${STATUS_ALERTA.map((s) => `<option value="${s}" ${s === a.status ? "selected" : ""}>${s}</option>`).join("")}
-        </select>
-      </td>
-    </tr>
+  container.innerHTML = alertas.map((a) => `
+    <article class="item alto" data-id="${a.id}">
+      <div class="item-topo">
+        <div>
+          <div class="item-nome">${esc(nomeBairro(a.bairro_id))}</div>
+          <div class="item-sub">${esc(nomeDistritoDoBairro(a.bairro_id))} · ${new Date(a.criado_em).toLocaleDateString("pt-BR")}</div>
+        </div>
+        <span class="selo alto">${formatarNumero(a.razao, 1)}× a média</span>
+      </div>
+      <div class="numeros">
+        <div>Ciclo atual<b>${a.contagem_atual}</b></div>
+        <div>Média histórica<b>${formatarNumero(a.media_historica)}</b></div>
+      </div>
+      <div class="status-linha">
+        ${STATUS_ALERTA.map(([v, r]) => `<button data-status="${v}" class="${v === a.status ? "on" : ""}">${r}</button>`).join("")}
+      </div>
+    </article>
   `).join("");
 
-  container.innerHTML = `
-    <div class="tabela-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Distrito</th><th>Bairro</th><th>Contagem atual</th>
-            <th>Média histórica</th><th>Razão</th><th>Criado em</th><th>Status</th>
-          </tr>
-        </thead>
-        <tbody>${linhas}</tbody>
-      </table>
-    </div>
-  `;
-
-  container.querySelectorAll(".status-select").forEach((select) => {
-    select.addEventListener("change", async (ev) => {
-      const alertaId = ev.target.dataset.alertaId;
-      const novoStatus = ev.target.value;
-      try {
-        await buscarJson(`/previsao/alertas/${alertaId}/status?novo_status=${novoStatus}`, { method: "POST" });
-        mostrarStatus(`Alerta #${alertaId} marcado como "${novoStatus}".`);
-        if (novoStatus === "resolvido") await carregarAlertas();
-      } catch (err) {
-        mostrarStatus(`Erro ao atualizar alerta #${alertaId}: ${err.message}`, true);
-      }
-    });
+  container.querySelectorAll(".item").forEach((card) => {
+    card.querySelectorAll("[data-status]").forEach((btn) =>
+      btn.addEventListener("click", async () => {
+        const id = card.dataset.id;
+        const novo = btn.dataset.status;
+        try {
+          await buscarJson(`/previsao/alertas/${id}/status?novo_status=${novo}`, { method: "POST" });
+          mostrarStatus(`Alerta marcado como "${STATUS_ALERTA.find(([v]) => v === novo)[1]}".`);
+          if (novo === "resolvido") {
+            await atualizarTudo();
+          } else {
+            card.querySelectorAll("[data-status]").forEach((b) => b.classList.toggle("on", b === btn));
+          }
+        } catch (err) {
+          mostrarStatus(`Não foi possível atualizar o alerta. ${err.message}`, true);
+        }
+      }),
+    );
   });
 
   return alertas;
 }
 
-async function carregarRisco() {
-  const riscos = await buscarJson("/dashboard/risco-por-bairro");
-  const container = document.getElementById("risco-container");
-  document.getElementById("badge-risco").textContent = riscos.length
-    ? `${riscos.length} bairro${riscos.length > 1 ? "s" : ""}`
-    : "";
+/* ---------- risco por bairro ---------- */
+let nivelAtivo = "";
 
+function desenharRisco() {
+  const container = $("risco-container");
   if (riscos.length === 0) {
-    container.innerHTML = '<p class="estado-vazio">Nenhum cálculo de risco ainda — clique em "Recalcular agora".</p>';
-    return riscos;
+    container.innerHTML = '<p class="vazio">Nenhum cálculo ainda. Toque em ↻ no topo para calcular.</p>';
+    return;
+  }
+  const termo = $("busca-bairro").value.trim().toLowerCase();
+  const lista = riscos
+    .filter((r) => !nivelAtivo || r.nivel_risco === nivelAtivo)
+    .filter((r) => !termo || nomeBairro(r.bairro_id).toLowerCase().includes(termo))
+    .sort((a, b) => nomeBairro(a.bairro_id).localeCompare(nomeBairro(b.bairro_id)));
+
+  if (lista.length === 0) {
+    container.innerHTML = '<p class="vazio">Nenhum bairro encontrado.</p>';
+    return;
   }
 
-  const ordenados = [...riscos].sort((a, b) => nomeBairro(a.bairro_id).localeCompare(nomeBairro(b.bairro_id)));
-
-  const linhas = ordenados.map((r) => `
-    <tr>
-      <td class="col-muted">${nomeDistritoDoBairro(r.bairro_id)}</td>
-      <td class="col-bairro">${nomeBairro(r.bairro_id)}</td>
-      <td>${r.contagem_atual}</td>
-      <td class="col-muted">${formatarNumero(r.media_historica)}</td>
-      <td class="col-muted">${r.ciclos_considerados}</td>
-      <td>${formatarNumero(r.razao, 2)}×</td>
-      <td><span class="pill ${r.nivel_risco}">${NIVEL_LABEL[r.nivel_risco] ?? r.nivel_risco}</span></td>
-    </tr>
+  container.innerHTML = lista.map((r) => `
+    <article class="item ${esc(r.nivel_risco)}">
+      <div class="item-topo">
+        <div>
+          <div class="item-nome">${esc(nomeBairro(r.bairro_id))}</div>
+          <div class="item-sub">${esc(nomeDistritoDoBairro(r.bairro_id))}</div>
+        </div>
+        <span class="selo ${esc(r.nivel_risco)}">${esc(NIVEL_LABEL[r.nivel_risco] ?? r.nivel_risco)}</span>
+      </div>
+      <div class="numeros">
+        <div>Ciclo atual<b>${r.contagem_atual}</b></div>
+        <div>Média<b>${formatarNumero(r.media_historica)}</b></div>
+        <div>Razão<b>${r.razao === null ? "—" : formatarNumero(r.razao, 2) + "×"}</b></div>
+        <div>Ciclos<b>${r.ciclos_considerados}</b></div>
+      </div>
+    </article>
   `).join("");
-
-  container.innerHTML = `
-    <div class="tabela-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Distrito</th><th>Bairro</th><th>Contagem atual</th>
-            <th>Média histórica</th><th>Ciclos considerados</th><th>Razão</th><th>Risco</th>
-          </tr>
-        </thead>
-        <tbody>${linhas}</tbody>
-      </table>
-    </div>
-  `;
-
-  return riscos;
 }
 
-function mostrarStatus(msg, erro = false) {
-  const el = document.getElementById("status-msg");
-  el.textContent = msg;
-  el.classList.toggle("erro", erro);
+async function carregarRisco() {
+  riscos = await buscarJson("/dashboard/risco-por-bairro");
+  desenharRisco();
 }
 
+$("busca-bairro").addEventListener("input", desenharRisco);
+$("chips-risco").addEventListener("click", (ev) => {
+  const chip = ev.target.closest(".chip");
+  if (!chip) return;
+  nivelAtivo = chip.dataset.nivel;
+  document.querySelectorAll("#chips-risco .chip").forEach((c) => c.classList.toggle("on", c === chip));
+  desenharRisco();
+});
+
+/* ---------- mapa ---------- */
+const semAcento = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().trim();
+const NS = "http://www.w3.org/2000/svg";
+
+let geo = null;            // features com o caminho SVG já calculado
+let bairroPorNome = {};    // nome sem acento -> bairro
+let contagensCiclo = {};   // bairro_id -> contagem (quando um ciclo está selecionado)
+let bairroSelecionado = null;
+
+function montarGeometria(json) {
+  const pontos = [];
+  const percorre = (c, fn) => (typeof c[0] === "number" ? fn(c) : c.forEach((x) => percorre(x, fn)));
+  json.features.forEach((f) => percorre(f.geometry.coordinates, (p) => pontos.push(p)));
+  const lons = pontos.map((p) => p[0]);
+  const lats = pontos.map((p) => p[1]);
+  const minLon = Math.min(...lons), maxLat = Math.max(...lats);
+  const latMedia = (maxLat + Math.min(...lats)) / 2;
+  const kx = Math.cos((latMedia * Math.PI) / 180);
+  const largura = (Math.max(...lons) - minLon) * kx;
+  const altura = maxLat - Math.min(...lats);
+  const escala = 1000 / Math.max(largura, altura);
+  const proj = (p) => [((p[0] - minLon) * kx * escala).toFixed(1), ((maxLat - p[1]) * escala).toFixed(1)];
+
+  const svg = $("mapa-svg");
+  svg.setAttribute("viewBox", `0 0 ${(largura * escala).toFixed(0)} ${(altura * escala).toFixed(0)}`);
+
+  return json.features.map((f) => {
+    const poligonos = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+    const d = poligonos
+      .map((poli) => poli.map((anel) => "M" + anel.map((p) => proj(p).join(",")).join("L") + "Z").join(""))
+      .join("");
+    return { nome: f.properties.nome, d };
+  });
+}
+
+function nivelDoBairro(id) {
+  return riscos.find((r) => r.bairro_id === id)?.nivel_risco ?? "indisponivel";
+}
+
+function classesCiclo() {
+  const valores = Object.values(contagensCiclo).filter((v) => v > 0).sort((a, b) => a - b);
+  if (valores.length === 0) return [];
+  const q = (p) => valores[Math.min(valores.length - 1, Math.floor(p * valores.length))];
+  return [...new Set([q(0.25), q(0.5), q(0.75)])]; // limites superiores das classes 1..3; acima = classe 4
+}
+
+function classeDoValor(v, limites) {
+  if (v <= 0) return "c0";
+  const i = limites.findIndex((l) => v <= l);
+  return `c${(i === -1 ? limites.length : i) + 1}`;
+}
+
+async function desenharMapa() {
+  const modo = $("mapa-modo").value;
+  const svg = $("mapa-svg");
+  if (!geo) {
+    const json = await buscarJson("/bairros.geojson");
+    geo = montarGeometria(json);
+    bairroPorNome = Object.fromEntries(Object.values(bairrosPorId).map((b) => [semAcento(b.nome), b]));
+    svg.innerHTML = "";
+    for (const g of geo) {
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", g.d);
+      p.dataset.nome = g.nome;
+      svg.appendChild(p);
+    }
+    svg.addEventListener("click", (ev) => {
+      const p = ev.target.closest("path");
+      if (p) selecionarBairro(p.dataset.nome);
+    });
+  }
+
+  contagensCiclo = {};
+  let limites = [];
+  if (modo !== "risco") {
+    const lista = await buscarJson(`/dashboard/contagem-por-bairro?ciclo_numero=${modo}`);
+    contagensCiclo = Object.fromEntries(lista.map((x) => [x.bairro_id, x.contagem]));
+    limites = classesCiclo();
+  }
+
+  svg.querySelectorAll("path").forEach((p) => {
+    const b = bairroPorNome[p.dataset.nome];
+    const sel = p.classList.contains("sel");
+    p.setAttribute("class", sel ? "sel" : "");
+    if (!b) return;
+    p.classList.add(modo === "risco" ? nivelDoBairro(b.id) : classeDoValor(contagensCiclo[b.id] ?? 0, limites));
+  });
+
+  const cor = (v) => `<span><i style="background:${v}"></i>`;
+  $("mapa-legenda").innerHTML =
+    modo === "risco"
+      ? [["alto", "Alto"], ["medio", "Médio"], ["baixo", "Baixo"], ["nd", "Indisponível / sem dado"]]
+          .map(([k, r]) => `${cor(`var(--${k === "nd" ? "nd-bg" : k})`)}${r}</span>`).join("")
+      : ["#ece7d8", "#e8cf9a", "#dba25a", "#c56a3a", "#8f2f22"]
+          .map((c, i) => `${cor(c)}${["Zero", "Baixo", "Médio", "Alto", "Muito alto"][i]}</span>`).join("");
+
+  if (bairroSelecionado) selecionarBairro(bairroSelecionado);
+}
+
+function selecionarBairro(nome) {
+  bairroSelecionado = nome;
+  $("mapa-svg").querySelectorAll("path").forEach((p) => p.classList.toggle("sel", p.dataset.nome === nome));
+  const alvo = $("mapa-svg").querySelector(`path[data-nome="${CSS.escape(nome)}"]`);
+  if (alvo) alvo.parentNode.appendChild(alvo); // traz o contorno pra frente
+  const b = bairroPorNome[nome];
+  const det = $("mapa-detalhe");
+  if (!b) {
+    det.innerHTML = `<article class="item indisponivel"><div class="item-nome">${esc(nome)}</div><div class="item-sub">Sem registros de coleta para este bairro.</div></article>`;
+    return;
+  }
+  const r = riscos.find((x) => x.bairro_id === b.id);
+  const nivel = r?.nivel_risco ?? "indisponivel";
+  const modo = $("mapa-modo").value;
+  const extra = modo !== "risco" ? `<div>Ciclo ${esc(modo)}<b>${contagensCiclo[b.id] ?? 0}</b></div>` : "";
+  det.innerHTML = `
+    <article class="item ${esc(nivel)}">
+      <div class="item-topo">
+        <div><div class="item-nome">${esc(b.nome)}</div><div class="item-sub">${esc(nomeDistritoDoBairro(b.id))}</div></div>
+        <span class="selo ${esc(nivel)}">${esc(NIVEL_LABEL[nivel])}</span>
+      </div>
+      <div class="numeros">
+        ${extra}
+        <div>Ciclo atual<b>${r ? r.contagem_atual : "—"}</b></div>
+        <div>Média<b>${r ? formatarNumero(r.media_historica) : "—"}</b></div>
+        <div>Razão<b>${r && r.razao !== null ? formatarNumero(r.razao, 2) + "×" : "—"}</b></div>
+      </div>
+    </article>`;
+}
+
+$("mapa-modo").addEventListener("change", () => desenharMapa().catch((e) => mostrarStatus(`Erro no mapa. ${e.message}`, true)));
+document.querySelector('nav [data-aba="mapa"]').addEventListener("click", () =>
+  desenharMapa().catch((e) => mostrarStatus(`Erro ao carregar o mapa. ${e.message}`, true)),
+);
+
+/* ---------- geral ---------- */
 async function atualizarTudo() {
-  const [alertas, riscos] = await Promise.all([carregarAlertas(), carregarRisco()]);
-  atualizarKpis(riscos, alertas);
+  await carregarRisco();
+  const alertas = await carregarAlertas();
+  atualizarKpis(alertas);
+  if (geo) desenharMapa().catch(() => {});
 }
 
-document.getElementById("btn-recalcular").addEventListener("click", async (ev) => {
-  const botao = ev.target;
+$("btn-recalcular").addEventListener("click", async () => {
+  const botao = $("btn-recalcular");
   botao.disabled = true;
-  mostrarStatus("Recalculando…");
+  botao.classList.add("girando");
   try {
     const resultado = await buscarJson("/previsao/recalcular", { method: "POST" });
-    mostrarStatus(`Recalculado: ${resultado.bairros_recalculados} bairro(s).`);
     await atualizarTudo();
+    mostrarStatus(`Risco recalculado para ${resultado.bairros_recalculados} bairro(s).`);
   } catch (err) {
-    mostrarStatus(`Erro ao recalcular: ${err.message}`, true);
+    mostrarStatus(`Erro ao recalcular. ${err.message}`, true);
   } finally {
     botao.disabled = false;
+    botao.classList.remove("girando");
   }
 });
 
-document.getElementById("filtro-distrito").addEventListener("change", carregarAlertas);
+$("filtro-distrito").addEventListener("change", async () => atualizarKpis(await carregarAlertas()));
 
-document.getElementById("form-coleta").addEventListener("submit", async (ev) => {
+/* ---------- coleta ---------- */
+$("coleta-bairro").addEventListener("change", armadilhasDoBairro);
+$("menos").addEventListener("click", () => { const i = $("coleta-contagem"); i.value = Math.max(0, Number(i.value) - 1); });
+$("mais").addEventListener("click", () => { const i = $("coleta-contagem"); i.value = Number(i.value) + 1; });
+
+$("form-coleta").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const registro = {
-    armadilha_codigo: document.getElementById("coleta-armadilha").value,
-    ciclo_numero: Number(document.getElementById("coleta-ciclo").value),
-    contagem_ovos: Number(document.getElementById("coleta-contagem").value),
+    armadilha_codigo: $("coleta-armadilha").value,
+    ciclo_numero: Number($("coleta-ciclo").value),
+    contagem_ovos: Number($("coleta-contagem").value),
   };
+  const botao = $("btn-registrar");
+  botao.disabled = true;
   try {
     await buscarJson("/coleta/registros", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(registro),
     });
-    mostrarStatus(
-      `Coleta registrada (${registro.armadilha_codigo}, ciclo ${registro.ciclo_numero}, ${registro.contagem_ovos} ovos). Clique em "Recalcular agora" para atualizar o risco.`,
-    );
+    mostrarStatus(`Coleta salva: ${registro.contagem_ovos} ovos. Toque em ↻ para atualizar o risco.`);
+    $("coleta-contagem").value = 0;
   } catch (err) {
-    mostrarStatus(`Erro ao registrar coleta: ${err.message}`, true);
+    mostrarStatus(`Não foi possível salvar a coleta. ${err.message}`, true);
+  } finally {
+    botao.disabled = false;
   }
 });
 
@@ -613,7 +734,7 @@ document.getElementById("form-coleta").addEventListener("submit", async (ev) => 
     await carregarReferencias();
     await atualizarTudo();
   } catch (err) {
-    mostrarStatus(`Erro ao carregar dados: ${err.message}`, true);
+    mostrarStatus(`Erro ao carregar dados. ${err.message}`, true);
   }
 })();
 </script>
