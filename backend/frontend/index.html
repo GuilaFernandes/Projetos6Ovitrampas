@@ -276,7 +276,7 @@
     <!-- MAPA -->
     <section class="aba" id="aba-mapa">
       <h2>Mapa</h2>
-      <p class="dica">Toque num bairro para ver os números. Escolha um ciclo para ver a contagem daquele período.</p>
+      <p class="dica">Toque num bairro para ver os números. "Risco atual" só colore bairros com histórico suficiente pra calcular risco (hoje, poucos); "Contagem por ciclo" mostra a coleta bruta de todos os bairros com dado, mesmo sem risco calculado.</p>
       <label><select id="mapa-modo"></select></label>
       <div class="mapa-caixa">
         <svg id="mapa-svg" viewBox="0 0 1000 1000" role="img" aria-label="Mapa dos bairros do Recife"></svg>
@@ -417,11 +417,17 @@ async function carregarReferencias() {
   preencher($("coleta-bairro"), ordenados, (b) => b.id, (b) => b.nome);
   armadilhasDoBairro();
 
-  $("mapa-modo").innerHTML = '<option value="risco">Risco atual (último ciclo)</option>';
-  for (const c of [...ciclos].reverse()) {
+  // "Contagem" do ciclo mais recente vem primeiro (e fica selecionada por padrão): é o modo que
+  // mostra dado de todos os bairros já monitorados, mesmo sem histórico pra calcular risco --
+  // "Risco atual" só colore os poucos bairros que já têm os ciclos anteriores exigidos.
+  $("mapa-modo").innerHTML = "";
+  const ciclosDesc = [...ciclos].reverse();
+  ciclosDesc.forEach((c, i) => {
     const data = c.data_inicio ? ` · ${new Date(c.data_inicio + "T00:00").toLocaleDateString("pt-BR")}` : "";
-    $("mapa-modo").insertAdjacentHTML("beforeend", `<option value="${c.numero}">Contagem · Ciclo ${c.numero}${data}</option>`);
-  }
+    const rotulo = i === 0 ? `Contagem · Ciclo ${c.numero}${data} (mais recente)` : `Contagem · Ciclo ${c.numero}${data}`;
+    $("mapa-modo").insertAdjacentHTML("beforeend", `<option value="${c.numero}">${rotulo}</option>`);
+  });
+  $("mapa-modo").insertAdjacentHTML("beforeend", '<option value="risco">Risco calculado (só bairros com histórico)</option>');
 
   preencher($("coleta-ciclo"), [...ciclos].reverse(), (c) => c.numero, (c) => {
     const data = c.data_inicio ? ` · ${new Date(c.data_inicio + "T00:00").toLocaleDateString("pt-BR")}` : "";
