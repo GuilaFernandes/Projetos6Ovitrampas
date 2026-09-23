@@ -72,10 +72,23 @@ def contagem_de_todos_bairros_no_ciclo(db: Session, ciclo_numero: int) -> dict[i
     return {bairro_id: int(total) for bairro_id, total in linhas}
 
 
-def ciclos_anteriores(db: Session, ciclo_atual: models.Ciclo, janela: int) -> list[models.Ciclo]:
+def ciclos_anteriores_com_coleta(
+    db: Session, bairro_id: int, ciclo_atual: models.Ciclo, janela: int
+) -> list[models.Ciclo]:
+    """Ciclos anteriores ao atual em que ESTE bairro teve alguma coleta registrada.
+
+    Um ciclo existir no banco não significa que todo bairro foi monitorado nele --
+    com dado real, a cobertura varia por distrito/período (ex.: um distrito que só
+    entrou no monitoramento num ciclo recente). Contar ciclos sem coleta pro bairro
+    como "história com contagem zero" inflaria a média pra baixo e disparia falso
+    alerta de risco alto -- por isso só entram ciclos com pelo menos uma linha de
+    Coleta pra alguma armadilha deste bairro."""
     return (
         db.query(models.Ciclo)
-        .filter(models.Ciclo.numero < ciclo_atual.numero)
+        .join(models.Coleta, models.Coleta.ciclo_id == models.Ciclo.id)
+        .join(models.Armadilha, models.Coleta.armadilha_id == models.Armadilha.id)
+        .filter(models.Armadilha.bairro_id == bairro_id, models.Ciclo.numero < ciclo_atual.numero)
+        .distinct()
         .order_by(models.Ciclo.numero.desc())
         .limit(janela)
         .all()

@@ -1,10 +1,13 @@
-"""Gera os CSVs de db/dados_reais/ a partir da pasta ovitrampas-ml original.
+"""Gera os CSVs de db/dados_proxy_arboviroses/ a partir da pasta ovitrampas-ml
+original (dado PROXY -- ver aviso em seed_proxy_arboviroses.py; não é mais o
+seed principal desde que chegaram as planilhas reais de ovitrampas).
 
 Só precisa rodar de novo se a base em ovitrampas-ml mudar. O resultado (uns
-poucos KB) fica commitado no repositório em db/dados_reais/, então quem clona o
-projeto não precisa deste script nem da pasta ovitrampas-ml -- só do seed_real.py.
+poucos KB) fica commitado no repositório em db/dados_proxy_arboviroses/, então
+quem clona o projeto não precisa deste script nem da pasta ovitrampas-ml -- só
+do seed_proxy_arboviroses.py.
 
-Roda com: python -m db.extrair_dados_reais [caminho/para/ovitrampas-ml]
+Roda com: python -m db.extrair_dados_proxy_arboviroses [caminho/para/ovitrampas-ml]
 """
 import csv
 import shutil
@@ -12,7 +15,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-DESTINO = Path(__file__).resolve().parent / "dados_reais"
+DESTINO = Path(__file__).resolve().parent / "dados_proxy_arboviroses"
 
 
 def extrair(root: Path):

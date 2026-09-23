@@ -24,29 +24,48 @@ uvicorn main:app --reload
 Isso já basta pra qualquer pessoa rodar o projeto -- o dado sintético é gerado
 na hora, não depende de nada fora do repositório.
 
-### Dado real (proxy), em vez do sintético
+### Dado real de ovitrampas (GEVACZ), em vez do sintético
 
-Pra ver o app com dado real em vez do sintético, use `db.seed_real` no lugar de
-`db.seed`. Os CSVs que ele lê já estão commitados em `db/dados_reais/` (uns
-poucos KB, extraídos da pasta `ovitrampas-ml` do projeto de ML), então isto
-roda em qualquer máquina que clonar o repositório, sem precisar de mais nada:
+A GEVACZ mandou (2026-09) as primeiras planilhas reais de contagem de ovos.
+Pra ver o app com esse dado, use `db.seed_real` no lugar de `db.seed`. O CSV
+que ele lê já está commitado em `db/dados_ovitrampas/coletas.csv` (extraído
+das planilhas originais do cliente, que não são commitadas), então isto roda
+em qualquer máquina que clonar o repositório:
 
 ```bash
 python -m db.seed_real
 ```
 
-Ver o cabeçalho de `db/seed_real.py` pra entender o que é dado real de verdade
-e o que é proxy (casos confirmados de arbovirose, não contagem de ovos --
-`ovitrampas-ml/` ainda não tem a base de ovitrampas real da GEVACZ).
+**Cobertura ainda é parcial** -- vem de duas planilhas com recortes diferentes:
+- `Planilha OVT DS-I 2020.xls`: só o **Distrito Sanitário I**, mas com **26
+  ciclos** de histórico (jan/2020 a jan/2021) -- dá pra calcular risco de
+  verdade pros 7 bairros desse distrito.
+- `ContagemOvos CICLO 26 - 2021...xlsx`: **todos os 8 distritos**, mas só
+  **1 ciclo** (dez/2021-jan/2022) -- sem histórico suficiente ainda
+  (`MIN_CICLOS_HISTORICO`), então os outros 46 bairros aparecem como risco
+  **indisponível**, não é bug: é a base real dizendo "ainda não monitorei
+  esse bairro tempo suficiente". Isso deve virar risco calculável assim que
+  a GEVACZ mandar mais ciclos desses distritos.
 
-Se a pasta `ovitrampas-ml` original mudar e os CSVs de `db/dados_reais/`
-precisarem ser regerados, use `python -m db.extrair_dados_reais
-[caminho/para/ovitrampas-ml]` (só quem tem essa pasta localmente precisa
-rodar isto; o resultado é o que fica commitado).
+Se chegar uma remessa nova do cliente, regere o CSV com (precisa instalar
+`pip install -r requirements-dados.txt` primeiro -- pandas/openpyxl/xlrd só
+são usados por este script, não pelo backend em si):
 
-Pra trocar entre os dois, pare o servidor, apague `backend/ovitrampas.db` e
-rode o seed que quiser -- os dois escrevem nas mesmas tabelas de
-`coleta/models.py`.
+```bash
+python -m db.extrair_ovitrampas_reais [planilha1.xls] [planilha2.xlsx]
+```
+
+Ver o cabeçalho de `db/seed_real.py` e `db/extrair_ovitrampas_reais.py` pra
+entender decisões de normalização (nomes de bairro, numeração de ciclo).
+
+Existe também `db.seed_proxy_arboviroses`, um seed alternativo com casos
+confirmados de dengue/chikungunya/zika (SINAN) como *proxy* de contagem de
+ovos -- foi usado antes da GEVACZ mandar dado real de ovitrampas e hoje só
+serve de comparação/fallback (ver aviso no topo de
+`db/seed_proxy_arboviroses.py`).
+
+Pra trocar entre seeds, pare o servidor, apague `backend/ovitrampas.db` e
+rode o que quiser -- todos escrevem nas mesmas tabelas de `coleta/models.py`.
 
 Abra `http://localhost:8000/` -- é o dashboard (ver seção abaixo). Pra disparar o
 modelo na hora em vez de esperar o job semanal, use o botão "Recalcular agora"
@@ -144,10 +163,15 @@ Pra demo/pitch, use `POST /previsao/recalcular` em vez de esperar uma semana.
       -- `frontend/index.html`, montada pelo próprio `main.py`.
 - [x] Tela de coleta (digitação manual da contagem por armadilha/ciclo) --
       último item do MVP que só existia como endpoint, sem tela.
-- [ ] Confirmar com o grupo/GEVACZ os nomes reais dos Distritos Sanitários e a
-      divisão bairro -> distrito (hoje é placeholder no seed).
-- [ ] Plugar dado real de coleta assim que a Secretaria disponibilizar (basta
-      popular `coleta/models.py`, sem mudar `previsao`/`dashboard`).
+- [x] Plugar dado real de ovitrampas assim que a Secretaria disponibilizou
+      (2026-09) -- `db.seed_real`, ver seção acima. Cobertura ainda parcial
+      (histórico só no Distrito I; os outros 7 têm 1 ciclo só, por enquanto).
+- [ ] Confirmar com o grupo/GEVACZ os nomes reais dos Distritos Sanitários
+      (hoje `db.seed_real` usa "Distrito Sanitário N", N=1 a 8, porque as
+      planilhas só trazem o número, não o nome oficial de cada um).
+- [ ] Pedir mais ciclos de histórico dos Distritos II a VIII pra GEVACZ --
+      sem isso o risco desses bairros continua "indisponível" (nunca
+      "inventa" risco sem base, é o comportamento esperado, só falta dado).
 - [ ] Calibrar `LIMIAR_RISCO_MEDIO` / `LIMIAR_RISCO_ALTO` / `JANELA_HISTORICO_CICLOS`
       com alguém da vigilância em saúde, quando houver dado real pra validar.
 - [ ] Se sobrar tempo: e-mail via webhook (ex. Resend/SendGrid) como canal

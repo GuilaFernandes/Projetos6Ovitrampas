@@ -1,65 +1,62 @@
-"""Carrega o dado real (proxy) no lugar do seed sintético.
+"""Carrega o dado REAL de ovitrampas (contagem de ovos de verdade, enviado pela
+GEVACZ em 2026-09) no lugar do seed sintético.
 
 Roda com: python -m db.seed_real
 
-Os CSVs usados aqui vivem em `db/dados_reais/` (dentro do repositório), então
-qualquer pessoa que clonar o projeto consegue rodar isto sem precisar da pasta
-`ovitrampas-ml` original -- eles foram extraídos dela uma vez e commitados:
+Lê `db/dados_ovitrampas/coletas.csv` (commitado no repositório, então qualquer
+clone consegue rodar isto sem precisar das planilhas originais do cliente --
+ver `db/extrair_ovitrampas_reais.py`, que é quem gera esse CSV a partir de:
 
-- `tabela_distrito.csv` -- nomes oficiais dos Distritos Sanitários (SINAN).
-- `bairro_distrito.csv` -- bairro -> distrito (o distrito mais frequente nas
-  notificações daquele bairro; extraído de arboviroses_consolidado_2019_2024.csv,
-  que não foi commitado por ser grande -- ver scripts/extrair_dados_reais.py).
-- `risco_por_bairro_ciclo.csv` -- casos confirmados por bairro/ciclo de 15 dias,
-  já agregados por ovitrampas-ml/scripts/agregar_risco_bairro.py.
+- `Planilha OVT DS-I 2020.xls` -- só o Distrito Sanitário I, 26 ciclos
+  (jan/2020 a jan/2021).
+- `ContagemOvos CICLO 26 - 2021 DS I ao VIII.xlsx` -- os 8 distritos, mas só
+  1 ciclo (dez/2021-jan/2022).
 
-ATENÇÃO: a base disponível NÃO é de ovitrampas. São casos confirmados de
-dengue/chikungunya/zika (SINAN) agregados por bairro em ciclos de 15 dias (24 por
-ano). Como proxy, cada bairro ganha uma única "armadilha" sintética e
-`contagem_ovos` guarda o número de casos confirmados do ciclo. Quando a base real
-de ovitrampas da GEVACZ chegar, basta popular as mesmas tabelas com ela -- nada
-em previsao/ ou dashboard/ muda.
+Cobertura ainda é parcial: histórico de vários ciclos só existe pro Distrito I;
+os outros 7 distritos têm 1 ciclo só (por enquanto insuficiente pra calcular
+risco -- ver MIN_CICLOS_HISTORICO em shared/config.py). Substituir por mais
+remessas da GEVACZ é só rodar de novo `extrair_ovitrampas_reais.py` com os
+arquivos novos e regerar o CSV.
+
+Numeração de `Ciclo.numero` (sequencial global, exigido pelo schema): os dois
+arquivos rotulam ciclos por (ano, número-dentro-do-ano), mas essa numeração
+COLIDE entre as fontes -- o arquivo 1 tem um "ciclo 26" de 2021-01-02 a
+2021-01-19 (ainda com data em jan/2021, só terminando o ciclo 26 iniciado em
+2020), e o arquivo 2 rotula seu próprio ciclo como "ano 2021, ciclo 26"
+também, mas de 2021-12-12 a 2021-12-25 -- uma janela completamente diferente.
+Por isso a numeração global aqui é feita pela JANELA DE DATA REAL
+(data_inicio, data_fim), não pelo rótulo (ano, ciclo) do CSV: agrupamos as
+linhas por janela de data distinta, ordenamos cronologicamente, e numeramos
+1, 2, 3... na ordem real -- isso separa corretamente as duas janelas que o
+rótulo "2021/26" confundiria.
 """
 import csv
-from datetime import date, timedelta
+from collections import defaultdict
+from datetime import date
 from pathlib import Path
 
 from coleta import models as coleta_models
 from shared.database import Base, SessionLocal, engine
 
-DADOS = Path(__file__).resolve().parent / "dados_reais"
-PRIMEIRO_ANO = 2019
-CICLOS_POR_ANO = 24
+CSV_COLETAS = Path(__file__).resolve().parent / "dados_ovitrampas" / "coletas.csv"
 
 
-def _distritos() -> dict[int, str]:
-    with open(DADOS / "tabela_distrito.csv", encoding="utf-8", newline="") as f:
-        rows = csv.reader(f, delimiter=";")
-        next(rows)
-        return {int(r[0]): r[1].strip() for r in rows}
-
-
-def _bairro_para_distrito() -> dict[str, int]:
-    with open(DADOS / "bairro_distrito.csv", encoding="utf-8", newline="") as f:
-        return {r["nm_bairro"]: int(r["id_distrito"]) for r in csv.DictReader(f)}
-
-
-def _casos() -> dict[tuple[str, int], int]:
-    casos = {}
-    with open(DADOS / "risco_por_bairro_ciclo.csv", encoding="utf-8", newline="") as f:
-        for r in csv.DictReader(f):
-            numero = (int(r["ano"]) - PRIMEIRO_ANO) * CICLOS_POR_ANO + int(r["ciclo"])
-            casos[(r["nm_bairro"], numero)] = int(r["casos_confirmados"])
-    return casos
+def _ler_linhas() -> list[dict]:
+    with open(CSV_COLETAS, encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f))
 
 
 def seed_real():
-    nomes_distrito = _distritos()
-    distrito_do_bairro = _bairro_para_distrito()
-    casos = _casos()
+    linhas = _ler_linhas()
 
-    bairros = sorted({b for b, _ in casos})
-    ultimo = max(n for _, n in casos)
+    # janelas de tempo distintas, ordenadas cronologicamente -- vira a numeração
+    # global do Ciclo (ver docstring acima sobre a colisão de rótulo ano/ciclo).
+    janelas = sorted({(r["data_inicio"], r["data_fim"]) for r in linhas})
+
+    # bairro -> distrito e armadilha -> bairro (já validados como consistentes
+    # em todo o CSV por extrair_ovitrampas_reais.py; um único valor por chave).
+    distrito_do_bairro = {r["bairro"]: int(r["distrito"]) for r in linhas}
+    bairro_da_armadilha = {r["armadilha_codigo"]: r["bairro"] for r in linhas}
 
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
@@ -69,51 +66,51 @@ def seed_real():
             return
 
         distritos = {}
-        for nome_bairro in bairros:
-            cod = distrito_do_bairro.get(nome_bairro)
-            if cod is None:
-                print(f"Aviso: bairro sem distrito, ignorado: {nome_bairro}")
-                continue
-            if cod not in distritos:
-                d = coleta_models.Distrito(nome=nomes_distrito.get(cod, f"Distrito {cod}"))
-                db.add(d)
-                db.flush()
-                distritos[cod] = d
+        for cod in sorted(set(distrito_do_bairro.values())):
+            d = coleta_models.Distrito(nome=f"Distrito Sanitário {cod}")
+            db.add(d)
+            db.flush()
+            distritos[cod] = d
 
-        armadilhas = {}
-        for nome_bairro in bairros:
-            cod = distrito_do_bairro.get(nome_bairro)
-            if cod is None:
-                continue
-            b = coleta_models.Bairro(nome=nome_bairro, distrito_id=distritos[cod].id)
+        bairros = {}
+        for nome_bairro, cod_distrito in sorted(distrito_do_bairro.items()):
+            b = coleta_models.Bairro(nome=nome_bairro, distrito_id=distritos[cod_distrito].id)
             db.add(b)
             db.flush()
-            a = coleta_models.Armadilha(codigo=f"CASOS-{nome_bairro}", bairro_id=b.id)
+            bairros[nome_bairro] = b
+
+        armadilhas = {}
+        for codigo, nome_bairro in sorted(bairro_da_armadilha.items()):
+            a = coleta_models.Armadilha(codigo=codigo, bairro_id=bairros[nome_bairro].id)
             db.add(a)
             db.flush()
-            armadilhas[nome_bairro] = a
+            armadilhas[codigo] = a
 
         ciclos = {}
-        for numero in range(1, ultimo + 1):
-            ano, ciclo = divmod(numero - 1, CICLOS_POR_ANO)
-            inicio = date(PRIMEIRO_ANO + ano, 1, 1) + timedelta(days=15 * ciclo)
-            c = coleta_models.Ciclo(numero=numero, data_inicio=inicio, data_fim=inicio + timedelta(days=14))
+        for numero, (inicio, fim) in enumerate(janelas, start=1):
+            c = coleta_models.Ciclo(
+                numero=numero,
+                data_inicio=date.fromisoformat(inicio),
+                data_fim=date.fromisoformat(fim),
+            )
             db.add(c)
             db.flush()
-            ciclos[numero] = c
+            ciclos[(inicio, fim)] = c
 
-        # ausência de linha no CSV = nenhum caso confirmado naquele ciclo (contagem 0)
-        for nome_bairro, a in armadilhas.items():
-            for numero, c in ciclos.items():
-                db.add(
-                    coleta_models.Coleta(
-                        armadilha_id=a.id,
-                        ciclo_id=c.id,
-                        contagem_ovos=casos.get((nome_bairro, numero), 0),
-                    )
+        for r in linhas:
+            ciclo = ciclos[(r["data_inicio"], r["data_fim"])]
+            db.add(
+                coleta_models.Coleta(
+                    armadilha_id=armadilhas[r["armadilha_codigo"]].id,
+                    ciclo_id=ciclo.id,
+                    contagem_ovos=int(r["contagem_ovos"]),
                 )
+            )
         db.commit()
-        print(f"Seed real ok: {len(distritos)} distritos, {len(armadilhas)} bairros, {len(ciclos)} ciclos.")
+        print(
+            f"Seed real ok: {len(distritos)} distritos, {len(bairros)} bairros, "
+            f"{len(armadilhas)} armadilhas, {len(ciclos)} ciclos, {len(linhas)} coletas."
+        )
     finally:
         db.close()
 

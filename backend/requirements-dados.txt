@@ -1,0 +1,7 @@
+# Dependências só dos scripts de extração de dado (db/extrair_*.py) --
+# NÃO são necessárias pra rodar o backend (main.py, testes), só pra reprocessar
+# planilhas/CSVs de origem quando chegar uma remessa nova do cliente/GEVACZ.
+# Instalar com: pip install -r requirements-dados.txt
+pandas>=2.2
+openpyxl>=3.1   # lê .xlsx (ContagemOvos...)
+xlrd>=2.0       # lê .xls antigo (Planilha OVT DS-I 2020.xls)

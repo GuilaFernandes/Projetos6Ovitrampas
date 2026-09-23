@@ -50,7 +50,7 @@ def calcular_risco_bairro(
     db: Session, bairro: coleta_models.Bairro, ciclo_atual: coleta_models.Ciclo
 ) -> previsao_models.RiscoBairro:
     contagem_atual = coleta_service.contagem_por_bairro_e_ciclo(db, bairro.id, ciclo_atual.id)
-    anteriores = coleta_service.ciclos_anteriores(db, ciclo_atual, JANELA_HISTORICO_CICLOS)
+    anteriores = coleta_service.ciclos_anteriores_com_coleta(db, bairro.id, ciclo_atual, JANELA_HISTORICO_CICLOS)
 
     if len(anteriores) >= MIN_CICLOS_HISTORICO:
         media_historica = mean(
