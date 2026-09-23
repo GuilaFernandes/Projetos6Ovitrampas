@@ -194,12 +194,17 @@
   /* ---------- mapa ---------- */
   .mapa-caixa { background: var(--papel); border-radius: var(--raio); padding: 8px; margin-top: 12px; }
   #mapa-svg { display: block; width: 100%; height: auto; touch-action: manipulation; }
-  #mapa-svg path { stroke: var(--papel); stroke-width: 1.2; stroke-linejoin: round; cursor: pointer; fill: var(--nd-bg); }
+  /* fill "em branco" = bairro fora da base atual (nenhuma coleta chegou ainda) --
+     usa a mesma cor do fundo da página de propósito, pra sumir no mapa. */
+  #mapa-svg path { stroke: var(--papel); stroke-width: 1.2; stroke-linejoin: round; cursor: pointer; fill: var(--fundo); }
   #mapa-svg path.sel { stroke: var(--tinta); stroke-width: 3; }
   #mapa-svg path.alto { fill: var(--alto); }
   #mapa-svg path.medio { fill: var(--medio); }
   #mapa-svg path.baixo { fill: var(--baixo); }
-  #mapa-svg path.indisponivel { fill: var(--nd-bg); }
+  /* "indisponível" = bairro TEM dado, só falta histórico -- textura hachurada
+     pra não se confundir com o "em branco" acima (mesma cor dava a impressão
+     errada de que quase nenhum bairro tinha dado). */
+  #mapa-svg path.indisponivel { fill: url(#hachura-indisponivel); }
   #mapa-svg path.c0 { fill: #ece7d8; }
   #mapa-svg path.c1 { fill: #e8cf9a; }
   #mapa-svg path.c2 { fill: #dba25a; }
@@ -207,6 +212,8 @@
   #mapa-svg path.c4 { fill: #8f2f22; }
   .legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 8px 4px; font-size: .74rem; color: var(--tinta-2); }
   .legenda i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .legenda i.hachura { background: repeating-linear-gradient(45deg, #a89f88 0 2.5px, #ded7c4 2.5px 5px); }
+  .legenda i.branco { background: var(--fundo); border: 1px solid var(--linha); }
   #mapa-detalhe { margin-top: 12px; }
 
   /* ---------- aviso ---------- */
@@ -600,6 +607,17 @@ async function desenharMapa() {
     geo = montarGeometria(json);
     bairroPorNome = Object.fromEntries(Object.values(bairrosPorId).map((b) => [semAcento(b.nome), b]));
     svg.innerHTML = "";
+
+    // padrão hachurado usado por path.indisponivel (ver CSS) -- criado uma vez
+    // aqui porque svg.innerHTML="" acima apagaria uma <defs> escrita no HTML.
+    const defs = document.createElementNS(NS, "defs");
+    defs.innerHTML = `
+      <pattern id="hachura-indisponivel" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <rect width="6" height="6" fill="#ded7c4" />
+        <rect width="2.5" height="6" fill="#a89f88" />
+      </pattern>`;
+    svg.appendChild(defs);
+
     for (const g of geo) {
       const p = document.createElementNS(NS, "path");
       p.setAttribute("d", g.d);
@@ -628,13 +646,18 @@ async function desenharMapa() {
     p.classList.add(modo === "risco" ? nivelDoBairro(b.id) : classeDoValor(contagensCiclo[b.id] ?? 0, limites));
   });
 
-  const cor = (v) => `<span><i style="background:${v}"></i>`;
   $("mapa-legenda").innerHTML =
     modo === "risco"
-      ? [["alto", "Alto"], ["medio", "Médio"], ["baixo", "Baixo"], ["nd", "Indisponível / sem dado"]]
-          .map(([k, r]) => `${cor(`var(--${k === "nd" ? "nd-bg" : k})`)}${r}</span>`).join("")
+      ? [
+          [`<i style="background:var(--alto)"></i>`, "Alto"],
+          [`<i style="background:var(--medio)"></i>`, "Médio"],
+          [`<i style="background:var(--baixo)"></i>`, "Baixo"],
+          [`<i class="hachura"></i>`, "Indisponível (monitorado, sem histórico ainda)"],
+          [`<i class="branco"></i>`, "Fora da base de dado atual"],
+        ].map(([sw, r]) => `<span>${sw}${r}</span>`).join("")
       : ["#ece7d8", "#e8cf9a", "#dba25a", "#c56a3a", "#8f2f22"]
-          .map((c, i) => `${cor(c)}${["Zero", "Baixo", "Médio", "Alto", "Muito alto"][i]}</span>`).join("");
+          .map((c, i) => `<span><i style="background:${c}"></i>${["Zero", "Baixo", "Médio", "Alto", "Muito alto"][i]}</span>`).join("") +
+        `<span><i class="branco"></i>Fora da base de dado atual</span>`;
 
   if (bairroSelecionado) selecionarBairro(bairroSelecionado);
 }
