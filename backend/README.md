@@ -21,6 +21,33 @@ python -m db.seed          # popula dado sintético (histórico + 1 ciclo com "s
 uvicorn main:app --reload
 ```
 
+Isso já basta pra qualquer pessoa rodar o projeto -- o dado sintético é gerado
+na hora, não depende de nada fora do repositório.
+
+### Dado real (proxy), em vez do sintético
+
+Pra ver o app com dado real em vez do sintético, use `db.seed_real` no lugar de
+`db.seed`. Os CSVs que ele lê já estão commitados em `db/dados_reais/` (uns
+poucos KB, extraídos da pasta `ovitrampas-ml` do projeto de ML), então isto
+roda em qualquer máquina que clonar o repositório, sem precisar de mais nada:
+
+```bash
+python -m db.seed_real
+```
+
+Ver o cabeçalho de `db/seed_real.py` pra entender o que é dado real de verdade
+e o que é proxy (casos confirmados de arbovirose, não contagem de ovos --
+`ovitrampas-ml/` ainda não tem a base de ovitrampas real da GEVACZ).
+
+Se a pasta `ovitrampas-ml` original mudar e os CSVs de `db/dados_reais/`
+precisarem ser regerados, use `python -m db.extrair_dados_reais
+[caminho/para/ovitrampas-ml]` (só quem tem essa pasta localmente precisa
+rodar isto; o resultado é o que fica commitado).
+
+Pra trocar entre os dois, pare o servidor, apague `backend/ovitrampas.db` e
+rode o seed que quiser -- os dois escrevem nas mesmas tabelas de
+`coleta/models.py`.
+
 Abra `http://localhost:8000/` -- é o dashboard (ver seção abaixo). Pra disparar o
 modelo na hora em vez de esperar o job semanal, use o botão "Recalcular agora"
 na tela, ou `POST http://localhost:8000/previsao/recalcular` direto.
