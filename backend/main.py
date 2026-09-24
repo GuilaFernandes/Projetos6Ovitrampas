@@ -22,6 +22,19 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Plataforma de Monitoramento de Ovitrampas -- MVP", lifespan=lifespan)
 
+
+@app.middleware("http")
+async def sem_cache_heuristico(request, call_next):
+    # Sem Cache-Control, o navegador aplica cache heurístico e pode servir uma
+    # versão velha do frontend/index.html (ou de outro estático) sem bater no
+    # servidor, mesmo depois de um `git pull` com mudança real. `no-cache`
+    # mantém a revalidação via ETag (não força redownload completo a cada
+    # request), só impede o navegador de assumir "ainda válido" sem perguntar.
+    resposta = await call_next(request)
+    resposta.headers["Cache-Control"] = "no-cache"
+    return resposta
+
+
 app.include_router(coleta_router)
 app.include_router(previsao_router)
 app.include_router(dashboard_router)
