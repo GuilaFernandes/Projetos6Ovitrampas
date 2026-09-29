@@ -216,6 +216,53 @@
   .legenda i.branco { background: var(--fundo); border: 1px solid var(--linha); }
   #mapa-detalhe { margin-top: 12px; }
 
+  /* ---------- indicadores ---------- */
+  .kpis-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+  .kpi-tile { background: var(--papel); border-radius: 14px; padding: 12px 14px; }
+  .kpi-tile b { display: block; font-size: 1.35rem; line-height: 1.15; letter-spacing: -.01em; }
+  .kpi-tile span { display: block; font-size: .72rem; color: var(--tinta-2); margin-top: 2px; }
+  .kpi-tile.acento b { color: var(--alto); }
+
+  .painel {
+    background: var(--papel); border-radius: var(--raio); padding: 16px 16px 6px; margin-bottom: 16px;
+  }
+  .painel-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 2px; }
+  .painel h3 { font-size: .92rem; margin: 0; }
+  .painel select { min-height: 38px; font-size: .8rem; margin: 8px 0 4px; }
+  .painel .dica-mini { font-size: .74rem; color: var(--tinta-3); margin: 0 0 10px; }
+
+  /* linha de tendência */
+  #grafico-tendencia { display: block; width: 100%; height: 160px; touch-action: manipulation; }
+  .tendencia-linha { fill: none; stroke: var(--mata); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+  .tendencia-area { fill: var(--folha); opacity: .55; }
+  .tendencia-ponto { fill: var(--papel); stroke: var(--mata); stroke-width: 2.5; }
+  .tendencia-ponto.hover { fill: var(--mata); }
+  .tendencia-eixo { stroke: var(--linha); stroke-width: 1; }
+  .tendencia-guia { stroke: var(--tinta-3); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0; }
+  .tendencia-tooltip {
+    position: absolute; pointer-events: none; background: var(--tinta); color: #f4f1e6; font-size: .72rem;
+    padding: 5px 9px; border-radius: 8px; transform: translate(-50%, -130%); white-space: nowrap; opacity: 0; transition: opacity .1s;
+  }
+  .tendencia-wrap { position: relative; margin-bottom: 6px; }
+
+  /* barras horizontais (comparação / ranking) */
+  .barras-h { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; }
+  .barra-h-linha { display: grid; grid-template-columns: 84px 1fr 52px; align-items: center; gap: 8px; font-size: .78rem; }
+  .barra-h-rotulo { color: var(--tinta-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .barra-h-trilho { display: block; background: var(--fundo); border-radius: 999px; height: 14px; overflow: hidden; }
+  .barra-h-preenchido { display: block; height: 100%; border-radius: 999px; transition: width .3s ease; }
+  .barra-h-valor { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* distribuição de risco (barra empilhada) */
+  .risco-empilhado { display: flex; height: 22px; border-radius: 999px; overflow: hidden; margin: 6px 0 12px; }
+  .risco-empilhado div { height: 100%; }
+  .risco-empilhado .seg-alto { background: var(--alto); }
+  .risco-empilhado .seg-medio { background: var(--medio); }
+  .risco-empilhado .seg-baixo { background: var(--baixo); }
+  .risco-empilhado .seg-indisponivel { background: repeating-linear-gradient(45deg, #a89f88 0 2.5px, #ded7c4 2.5px 5px); }
+
+  .sem-dado-mini { text-align: center; color: var(--tinta-3); font-size: .82rem; padding: 20px 8px; }
+
   /* ---------- aviso ---------- */
   #aviso {
     position: absolute; left: 16px; right: 16px; bottom: calc(var(--barra) + env(safe-area-inset-bottom) + 12px);
@@ -303,6 +350,49 @@
         <button type="submit" class="btn-grande" id="btn-registrar">Registrar coleta</button>
       </form>
     </section>
+
+    <!-- INDICADORES -->
+    <section class="aba" id="aba-indicadores">
+      <h2>Indicadores</h2>
+      <p class="dica">Visão geral pra apoiar decisão de gestores: cobertura, tendência e comparação entre distritos.</p>
+
+      <div class="kpis-grid" id="indicadores-kpis"></div>
+
+      <div class="painel">
+        <div class="painel-topo"><h3>Tendência de ovos por ciclo</h3></div>
+        <select id="indicadores-distrito"></select>
+        <p class="dica-mini" id="indicadores-tendencia-legenda"></p>
+        <div class="tendencia-wrap">
+          <svg id="grafico-tendencia" viewBox="0 0 600 160" preserveAspectRatio="none"></svg>
+          <div class="tendencia-tooltip" id="tendencia-tooltip"></div>
+        </div>
+      </div>
+
+      <div class="painel">
+        <div class="painel-topo"><h3>Distribuição de risco (ciclo atual)</h3></div>
+        <p class="dica-mini">Dos 53 bairros com dado, quantos em cada nível.</p>
+        <div class="risco-empilhado" id="indicadores-risco-empilhado"></div>
+        <div class="legenda" id="indicadores-risco-legenda"></div>
+      </div>
+
+      <div class="painel">
+        <div class="painel-topo"><h3>Contagem por distrito (ciclo mais recente)</h3></div>
+        <p class="dica-mini">Soma de ovos de todos os bairros do distrito, do maior pro menor.</p>
+        <div class="barras-h" id="indicadores-distritos"></div>
+      </div>
+
+      <div class="painel">
+        <div class="painel-topo"><h3>Top 10 bairros (ciclo mais recente)</h3></div>
+        <p class="dica-mini">Onde a contagem de ovos está mais alta agora.</p>
+        <div class="barras-h" id="indicadores-ranking"></div>
+      </div>
+
+      <div class="painel">
+        <div class="painel-topo"><h3>Alertas por status</h3></div>
+        <p class="dica-mini">Histórico completo de alertas de risco alto já gerados.</p>
+        <div class="barras-h" id="indicadores-alertas-status"></div>
+      </div>
+    </section>
   </main>
 
   <div id="aviso" role="status"></div>
@@ -324,6 +414,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h4"/></svg>
       Coleta
     </button>
+    <button data-aba="indicadores">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M12 20V4M20 20v-7"/></svg>
+      Índices
+    </button>
   </nav>
 </div>
 
@@ -334,6 +428,10 @@ let bairrosPorId = {};
 let distritosPorId = {};
 let armadilhas = [];
 let riscos = [];
+let ciclosGlobal = [];
+let distritosLista = [];
+let totalBairrosCache = null; // bairros do Recife inteiro (do bairros.geojson) -- pro % de cobertura
+let indicadoresCarregados = false;
 
 const NIVEL_LABEL = { baixo: "Baixo", medio: "Médio", alto: "Alto", indisponivel: "Indisponível" };
 const STATUS_ALERTA = [
@@ -408,6 +506,8 @@ async function carregarReferencias() {
   distritosPorId = Object.fromEntries(distritos.map((d) => [d.id, d.nome]));
   bairrosPorId = Object.fromEntries(bairros.map((b) => [b.id, b]));
   armadilhas = arms;
+  distritosLista = distritos;
+  ciclosGlobal = ciclos;
 
   const opcaoTodos = '<option value="">Todos os distritos</option>';
   $("filtro-distrito").innerHTML = opcaoTodos;
@@ -703,12 +803,228 @@ document.querySelector('nav [data-aba="mapa"]').addEventListener("click", () =>
   desenharMapa().catch((e) => mostrarStatus(`Erro ao carregar o mapa. ${e.message}`, true)),
 );
 
+/* ---------- indicadores ---------- */
+function fmtData(iso) {
+  return new Date(iso + "T00:00").toLocaleDateString("pt-BR");
+}
+
+async function totalBairrosRecife() {
+  if (totalBairrosCache !== null) return totalBairrosCache;
+  const json = await buscarJson("/bairros.geojson");
+  totalBairrosCache = json.features.length;
+  return totalBairrosCache;
+}
+
+// interpola entre um tom claro e o verde-escuro da marca (--mata) -- ramp de UM
+// hue só (magnitude), deliberadamente distinto dos tons de risco (vermelho/laranja/
+// verde) usados no mapa e na aba Bairros, pra não passar a impressão errada de que
+// estas barras também representam nível de risco.
+function corSequencial(t) {
+  const claro = [223, 234, 227]; // #dfeae3
+  const escuro = [31, 61, 54]; // --mata #1f3d36
+  const rgb = claro.map((c, i) => Math.round(c + (escuro[i] - c) * t));
+  return `rgb(${rgb.join(",")})`;
+}
+
+function desenharBarrasH(containerId, linhas) {
+  const el = $(containerId);
+  if (!linhas.length) {
+    el.innerHTML = '<p class="sem-dado-mini">Sem dado ainda.</p>';
+    return;
+  }
+  const max = Math.max(...linhas.map((l) => l.total), 1);
+  el.innerHTML = linhas
+    .map((l) => {
+      const t = l.total / max;
+      return `
+        <div class="barra-h-linha">
+          <span class="barra-h-rotulo" title="${esc(l.nome)}">${esc(l.nome)}</span>
+          <span class="barra-h-trilho"><span class="barra-h-preenchido" style="width:${(t * 100).toFixed(1)}%; background:${corSequencial(0.22 + t * 0.78)}"></span></span>
+          <span class="barra-h-valor">${l.total.toLocaleString("pt-BR")}</span>
+        </div>`;
+    })
+    .join("");
+}
+
+async function desenharKpisIndicadores() {
+  const total = await totalBairrosRecife().catch(() => null);
+  const cobertura = total ? Math.round((riscos.length / total) * 100) : null;
+  const distritosComRisco = new Set(
+    riscos.filter((r) => r.nivel_risco !== "indisponivel").map((r) => bairrosPorId[r.bairro_id]?.distrito_id),
+  ).size;
+  const totalDistritos = distritosLista.length || 8;
+  const alto = riscos.filter((r) => r.nivel_risco === "alto").length;
+
+  const tiles = [
+    [riscos.length, "bairros monitorados", false],
+    [cobertura !== null ? `${cobertura}%` : "—", "cobertura do Recife", false],
+    [`${distritosComRisco}/${totalDistritos}`, "distritos com risco calculável", false],
+    [alto, "bairros em risco alto agora", alto > 0],
+  ];
+  $("indicadores-kpis").innerHTML = tiles
+    .map(([v, l, acento]) => `<div class="kpi-tile${acento ? " acento" : ""}"><b>${v}</b><span>${esc(l)}</span></div>`)
+    .join("");
+}
+
+function popularSelectDistritoIndicadores() {
+  if ($("indicadores-distrito").options.length) return;
+  preencher($("indicadores-distrito"), distritosLista, (d) => d.id, (d) => d.nome);
+}
+
+async function desenharTendencia() {
+  popularSelectDistritoIndicadores();
+  if (!$("indicadores-distrito").options.length) return;
+  const distritoId = $("indicadores-distrito").value;
+  const nomeDistrito = distritosPorId[distritoId] ?? `Distrito ${distritoId}`;
+  const pontos = await buscarJson(`/dashboard/serie-historica?distrito_id=${distritoId}`);
+  const svg = $("grafico-tendencia");
+
+  if (pontos.length < 2) {
+    svg.innerHTML = "";
+    $("indicadores-tendencia-legenda").textContent = pontos.length
+      ? `${nomeDistrito} só tem 1 ciclo de dado até agora -- sem histórico suficiente pra tendência.`
+      : `${nomeDistrito} ainda não tem coleta registrada.`;
+    return;
+  }
+
+  $("indicadores-tendencia-legenda").textContent =
+    `${nomeDistrito} -- ${pontos.length} ciclos, de ${fmtData(pontos[0].data_inicio)} a ${fmtData(pontos[pontos.length - 1].data_inicio)}.`;
+
+  const W = 600, H = 160, PAD_X = 8, PAD_Y = 14;
+  const valores = pontos.map((p) => p.total);
+  const min = Math.min(...valores), max = Math.max(...valores);
+  const escalaX = (i) => PAD_X + (i * (W - 2 * PAD_X)) / (pontos.length - 1);
+  const escalaY = (v) => H - PAD_Y - ((v - min) / (max - min || 1)) * (H - 2 * PAD_Y);
+  const coords = pontos.map((p, i) => [escalaX(i), escalaY(p.total)]);
+
+  const linha = coords.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
+  const area = `${linha} L${coords[coords.length - 1][0].toFixed(1)},${H - PAD_Y} L${coords[0][0].toFixed(1)},${H - PAD_Y} Z`;
+
+  svg.innerHTML = `
+    <path class="tendencia-area" d="${area}"></path>
+    <path class="tendencia-linha" d="${linha}"></path>
+    <line class="tendencia-guia" id="tendencia-guia" x1="0" y1="0" x2="0" y2="${H}"></line>
+    ${coords.map(([x, y], i) => `<circle class="tendencia-ponto" data-i="${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"></circle>`).join("")}
+  `;
+
+  const tooltip = $("tendencia-tooltip");
+  const guia = $("tendencia-guia");
+
+  function mostrarPonto(i) {
+    const p = pontos[i];
+    const [x, y] = coords[i];
+    guia.setAttribute("x1", x);
+    guia.setAttribute("x2", x);
+    guia.style.opacity = 1;
+    svg.querySelectorAll(".tendencia-ponto").forEach((c) => c.classList.toggle("hover", Number(c.dataset.i) === i));
+    tooltip.style.opacity = 1;
+    tooltip.style.left = `${(x / W) * 100}%`;
+    tooltip.style.top = `${(y / H) * 100}%`;
+    tooltip.textContent = `Ciclo ${p.ciclo_numero} · ${fmtData(p.data_inicio)}: ${p.total.toLocaleString("pt-BR")} ovos`;
+  }
+  function esconderPonto() {
+    guia.style.opacity = 0;
+    svg.querySelectorAll(".tendencia-ponto").forEach((c) => c.classList.remove("hover"));
+    tooltip.style.opacity = 0;
+  }
+
+  svg.onpointermove = (ev) => {
+    const rect = svg.getBoundingClientRect();
+    const xRel = ((ev.clientX - rect.left) / rect.width) * W;
+    let melhor = 0, menorDist = Infinity;
+    coords.forEach(([x], i) => {
+      const d = Math.abs(x - xRel);
+      if (d < menorDist) { menorDist = d; melhor = i; }
+    });
+    mostrarPonto(melhor);
+  };
+  svg.onpointerleave = esconderPonto;
+}
+
+function desenharDistribuicaoRisco() {
+  const contagens = { alto: 0, medio: 0, baixo: 0, indisponivel: 0 };
+  riscos.forEach((r) => { contagens[r.nivel_risco] = (contagens[r.nivel_risco] ?? 0) + 1; });
+  const total = riscos.length || 1;
+  const ordem = ["alto", "medio", "baixo", "indisponivel"];
+
+  $("indicadores-risco-empilhado").innerHTML = ordem
+    .map((k) => `<div class="seg-${k}" style="width:${((contagens[k] / total) * 100).toFixed(2)}%" title="${NIVEL_LABEL[k]}: ${contagens[k]}"></div>`)
+    .join("");
+
+  $("indicadores-risco-legenda").innerHTML = ordem
+    .map((k) => {
+      const swatch = k === "indisponivel" ? '<i class="hachura"></i>' : `<i style="background:var(--${k})"></i>`;
+      return `<span>${swatch}${NIVEL_LABEL[k]}: ${contagens[k]}</span>`;
+    })
+    .join("");
+}
+
+async function desenharComparacaoEDistritosERanking() {
+  const ultimo = ciclosGlobal.length ? Math.max(...ciclosGlobal.map((c) => c.numero)) : null;
+  if (ultimo === null) {
+    desenharBarrasH("indicadores-distritos", []);
+    desenharBarrasH("indicadores-ranking", []);
+    return;
+  }
+  const lista = await buscarJson(`/dashboard/contagem-por-bairro?ciclo_numero=${ultimo}`);
+
+  const porDistrito = {};
+  lista.forEach(({ bairro_id, contagem }) => {
+    const distritoId = bairrosPorId[bairro_id]?.distrito_id;
+    if (distritoId == null) return;
+    porDistrito[distritoId] = (porDistrito[distritoId] ?? 0) + contagem;
+  });
+  const comparacao = Object.entries(porDistrito)
+    .map(([id, total]) => ({ nome: distritosPorId[id] ?? `Distrito ${id}`, total }))
+    .sort((a, b) => b.total - a.total);
+  desenharBarrasH("indicadores-distritos", comparacao);
+
+  const ranking = lista
+    .map(({ bairro_id, contagem }) => ({ nome: bairrosPorId[bairro_id]?.nome ?? `#${bairro_id}`, total: contagem }))
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 10);
+  desenharBarrasH("indicadores-ranking", ranking);
+}
+
+async function desenharAlertasPorStatus() {
+  const todos = await buscarJson("/dashboard/central-de-alertas?incluir_resolvidos=true");
+  if (!todos.length) {
+    desenharBarrasH("indicadores-alertas-status", []);
+    return;
+  }
+  const contagens = {};
+  todos.forEach((a) => { contagens[a.status] = (contagens[a.status] ?? 0) + 1; });
+  desenharBarrasH(
+    "indicadores-alertas-status",
+    STATUS_ALERTA.map(([v, r]) => ({ nome: r, total: contagens[v] ?? 0 })),
+  );
+}
+
+async function carregarIndicadores() {
+  indicadoresCarregados = true;
+  await desenharKpisIndicadores();
+  await Promise.all([
+    desenharTendencia(),
+    desenharDistribuicaoRisco(),
+    desenharComparacaoEDistritosERanking(),
+    desenharAlertasPorStatus(),
+  ]);
+}
+
+document.querySelector('nav [data-aba="indicadores"]').addEventListener("click", () =>
+  carregarIndicadores().catch((e) => mostrarStatus(`Erro ao carregar indicadores. ${e.message}`, true)),
+);
+$("indicadores-distrito").addEventListener("change", () =>
+  desenharTendencia().catch((e) => mostrarStatus(`Erro na tendência. ${e.message}`, true)),
+);
+
 /* ---------- geral ---------- */
 async function atualizarTudo() {
   await carregarRisco();
   const alertas = await carregarAlertas();
   atualizarKpis(alertas);
   if (geo) desenharMapa().catch(() => {});
+  if (indicadoresCarregados) carregarIndicadores().catch(() => {});
 }
 
 $("btn-recalcular").addEventListener("click", async () => {

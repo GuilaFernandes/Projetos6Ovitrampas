@@ -72,6 +72,29 @@ def contagem_de_todos_bairros_no_ciclo(db: Session, ciclo_numero: int) -> dict[i
     return {bairro_id: int(total) for bairro_id, total in linhas}
 
 
+def serie_historica_distrito(db: Session, distrito_id: int) -> list[tuple[int, "models.Ciclo", int]]:
+    """Total de ovos por ciclo, somando todos os bairros de um distrito -- só entram
+    ciclos em que o distrito teve alguma coleta (mesmo raciocínio de
+    ciclos_anteriores_com_coleta: ausência de coleta não é contagem zero).
+
+    Usado pela página de indicadores (tendência ao longo do tempo). Hoje só o
+    Distrito Sanitário I tem série longa o suficiente pra virar um gráfico útil --
+    os outros têm 1 ciclo só, e isso aparece naturalmente aqui (lista de 1 item),
+    sem precisar de lógica especial: quando a GEVACZ mandar mais histórico de outro
+    distrito, a série dele cresce sozinha."""
+    linhas = (
+        db.query(models.Ciclo, func.coalesce(func.sum(models.Coleta.contagem_ovos), 0))
+        .join(models.Coleta, models.Coleta.ciclo_id == models.Ciclo.id)
+        .join(models.Armadilha, models.Coleta.armadilha_id == models.Armadilha.id)
+        .join(models.Bairro, models.Armadilha.bairro_id == models.Bairro.id)
+        .filter(models.Bairro.distrito_id == distrito_id)
+        .group_by(models.Ciclo.id)
+        .order_by(models.Ciclo.numero)
+        .all()
+    )
+    return [(ciclo.numero, ciclo.data_inicio, int(total)) for ciclo, total in linhas]
+
+
 def ciclos_anteriores_com_coleta(
     db: Session, bairro_id: int, ciclo_atual: models.Ciclo, janela: int
 ) -> list[models.Ciclo]:

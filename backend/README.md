@@ -81,7 +81,7 @@ server -- montada como estático pelo próprio FastAPI (`main.py`, via
 Decisão consistente com a skill do projeto (web responsivo único, sem
 apps/servidores separados, prazo de 1 mês).
 
-Mostra as três telas que provam o fluxo no pitch:
+Mostra as telas que provam o fluxo no pitch (app mobile, navegação por abas):
 - **Registrar Coleta** -- digitação manual da contagem de ovos por armadilha e
   ciclo (`POST /coleta/registros`), que é o item "app/tela de coleta" do MVP.
 - **Central de Alertas** -- filtra por distrito, deixa marcar
@@ -89,6 +89,14 @@ Mostra as três telas que provam o fluxo no pitch:
   Alertas resolvidos saem da lista, como o supervisor espera.
 - **Risco por Bairro** -- último cálculo do modelo, com o nível de risco em
   destaque (`GET /dashboard/risco-por-bairro`).
+- **Mapa** -- bairros do Recife coloridos por risco ou por contagem de um ciclo
+  (`GET /dashboard/contagem-por-bairro`), com hachura pra "indisponível" (tem
+  dado, falta histórico) distinta de "fora da base atual".
+- **Indicadores** -- página voltada a gestor/tomador de decisão: KPIs de
+  cobertura e risco, tendência de ovos por ciclo por distrito
+  (`GET /dashboard/serie-historica`), comparação entre distritos e ranking de
+  bairros no ciclo mais recente (reaproveita `contagem-por-bairro`), e alertas
+  por status ao longo do tempo (`GET /dashboard/central-de-alertas?incluir_resolvidos=true`).
 
 Pra mostrar nome de bairro/distrito em vez de só ID, foram adicionados
 `GET /coleta/distritos` e `GET /coleta/armadilhas` e reaproveitados
