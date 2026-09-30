@@ -289,8 +289,19 @@
       grid-template-areas: "topo topo" "nav main";
     }
 
-    .topo { grid-area: topo; border-radius: 0; padding: 18px 28px; }
-    .resumo { max-width: 720px; }
+    /* faixa do topo bem mais baixa que no celular: logo e KPIs lado a lado
+       numa linha só, em vez de empilhados com respiro de app de telefone. */
+    .topo {
+      grid-area: topo; border-radius: 0; padding: 12px 28px;
+      display: flex; align-items: center; gap: 32px;
+    }
+    .topo-linha { flex-shrink: 0; }
+    .resumo { flex: 1; margin-top: 0; max-width: 640px; }
+    .resumo div { flex: 1; min-width: 96px; padding: 6px 12px; }
+    .resumo b { font-size: 1.1rem; }
+    .resumo span { font-size: .64rem; }
+    .btn-icone { width: 36px; height: 36px; margin-left: auto; }
+    .btn-icone svg { width: 18px; height: 18px; }
 
     nav {
       grid-area: nav; flex-direction: column; height: auto; width: 232px;
