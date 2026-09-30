@@ -271,6 +271,60 @@
   }
   #aviso.on { opacity: 1; transform: none; }
   #aviso.erro { background: var(--alto); }
+
+  /* ---------- sistema web (telas grandes) ----------
+     Mesmo conteúdo, mesmo JS, mesmos dados -- só a disposição muda: em vez do
+     "aparelho" de celular centralizado, vira um sistema web de verdade (barra
+     lateral fixa + cabeçalho no topo + conteúdo em grade), como o resto do
+     time normalmente vê num navegador de desktop. Abaixo de 820px continua a
+     versão mobile já existente (a barra inferior de abas), pensada pro agente
+     de campo usando o telefone. */
+  @media (min-width: 820px) {
+    body { display: block; place-items: unset; background: var(--fundo); }
+
+    .app {
+      max-width: none; width: 100%; height: 100dvh; margin: 0;
+      border-radius: 0; box-shadow: none;
+      display: grid; grid-template-columns: 232px 1fr; grid-template-rows: auto 1fr;
+      grid-template-areas: "topo topo" "nav main";
+    }
+
+    .topo { grid-area: topo; border-radius: 0; padding: 18px 28px; }
+    .resumo { max-width: 720px; }
+
+    nav {
+      grid-area: nav; flex-direction: column; height: auto; width: 232px;
+      border-top: 0; border-right: 1px solid var(--linha); justify-content: flex-start;
+      padding: 18px 10px; gap: 4px;
+    }
+    nav button {
+      flex: none; flex-direction: row; justify-content: flex-start; gap: 12px;
+      padding: 11px 14px; border-radius: 12px; font-size: .84rem;
+    }
+    nav button:hover { background: var(--fundo); }
+    nav button.ativa { background: var(--folha); }
+    nav button.ativa::before { display: none; } /* era o tracinho de cima da barra inferior */
+    .pontinho { position: static; margin-left: auto; }
+
+    main { grid-area: main; padding: 28px 32px 40px; }
+    .aba.ativa { max-width: 1180px; }
+
+    .kpis-grid { grid-template-columns: repeat(4, 1fr); }
+
+    /* Alertas e Bairros: cartões em grade de várias colunas em vez de lista única. */
+    .lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
+
+    /* Indicadores: os painéis (tendência, distribuição, comparação, ranking,
+       alertas) lado a lado em 2 colunas -- só o título/KPIs ficam largura cheia. */
+    #aba-indicadores.ativa { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; align-content: start; }
+    #aba-indicadores.ativa > h2, #aba-indicadores.ativa > .dica, #aba-indicadores.ativa > .kpis-grid { grid-column: 1 / -1; }
+
+    /* Coleta: formulário não precisa esticar a tela toda. */
+    #aba-coleta .form { max-width: 480px; }
+
+    /* Mapa: caixa do mapa ganha uma largura confortável em vez de esticar até o fim. */
+    .mapa-caixa { max-width: 720px; }
+  }
 </style>
 </head>
 <body>
