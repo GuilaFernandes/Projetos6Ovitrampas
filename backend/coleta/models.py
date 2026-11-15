@@ -3,7 +3,7 @@
 Estas tabelas são a fonte de dado real pro módulo de previsão -- ele nunca deve
 inserir/alterar registros aqui, só ler via as funções de coleta/service.py.
 """
-from sqlalchemy import Column, Integer, String, Date, ForeignKey
+from sqlalchemy import Column, Integer, String, Date, ForeignKey, Index
 from sqlalchemy.orm import relationship
 
 from shared.database import Base
@@ -66,6 +66,10 @@ class Coleta(Base):
     escreve aqui através de coleta/service.py, nunca direto na tabela)."""
 
     __tablename__ = "coletas"
+    # Uma contagem por armadilha por ciclo, garantido PELO BANCO (e não só pelo código): evita
+    # duplicata por clique duplo, duas abas ou importação concorrente. Em bancos que já existiam,
+    # shared/ajustes_schema.py cria o mesmo índice na inicialização.
+    __table_args__ = (Index("ux_coletas_armadilha_ciclo", "armadilha_id", "ciclo_id", unique=True),)
 
     id = Column(Integer, primary_key=True)
     armadilha_id = Column(Integer, ForeignKey("armadilhas.id"), nullable=False)

@@ -18,11 +18,19 @@ cd backend
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 python -m db.seed          # popula dado sintético (histórico + 1 ciclo com "surto")
+python -m seguranca.criar_usuario --username SEU_USUARIO --nome "Seu Nome" --papel admin
 uvicorn main:app --reload
 ```
 
-Isso já basta pra qualquer pessoa rodar o projeto -- o dado sintético é gerado
-na hora, não depende de nada fora do repositório.
+O sistema **exige login** e não vem com usuário nem senha padrão: o comando
+`criar_usuario` (pede a senha no terminal) cria o primeiro administrador. Veja a
+seção "Acesso, perfis e segurança" abaixo. O dado sintético é gerado na hora,
+não depende de nada fora do repositório.
+
+> Já tem um `ovitrampas.db` (com os dados reais)? Não precisa recriar nada: o
+> sistema só **acrescenta** as tabelas novas (usuários, sessões, auditoria) a esse
+> mesmo banco e um índice de integridade em `coletas`; os dados existentes não
+> são alterados. Basta criar o primeiro admin e subir.
 
 ### Dado real de ovitrampas (GEVACZ), em vez do sintético
 
@@ -71,13 +79,82 @@ Abra `http://localhost:8000/` -- é o dashboard (ver seção abaixo). Pra dispar
 modelo na hora em vez de esperar o job semanal, use o botão "Recalcular agora"
 na tela, ou `POST http://localhost:8000/previsao/recalcular` direto.
 
-Docs interativas (Swagger) em `http://localhost:8000/docs`.
+Docs interativas (Swagger): ficam **desligadas por padrão** (expõem o mapa da API).
+Em desenvolvimento, suba com `OVITRAMPAS_DOCS=1` (Windows PowerShell:
+`$env:OVITRAMPAS_DOCS="1"`) e abra `http://localhost:8000/docs`.
+
+## Acesso, perfis e segurança
+
+Toda rota de dado exige sessão. Cada pessoa tem um **perfil**, e o servidor confere a
+permissão em cada requisição (esconder botão na tela é só conveniência):
+
+| Perfil | Pode |
+|---|---|
+| `admin` | tudo, inclusive usuários e trilha de auditoria |
+| `analista` | criar ciclos, importar planilhas, registrar coletas, recalcular o risco |
+| `supervisor` | tratar alertas (só os do próprio distrito, se tiver um) |
+| `agente` | lançar a contagem das palhetas em campo |
+| `gestor` | só consultar painéis e indicadores |
+
+- **Primeiro admin:** `python -m seguranca.criar_usuario --username ... --nome "..." --papel admin`
+  (senha pedida no terminal; `--senha-stdin` pra automação).
+- **Demais usuários:** aba **Admin** (só admin). A senha temporária aparece uma única
+  vez e a pessoa é obrigada a trocá-la no primeiro acesso.
+- **Variáveis de ambiente** (todas opcionais; o padrão já é o seguro):
+
+| Variável | Pra quê |
+|---|---|
+| `OVITRAMPAS_DB_URL` | outro banco (padrão: `sqlite:///./ovitrampas.db`, o de sempre) |
+| `OVITRAMPAS_HTTPS=1` | atrás de HTTPS: cookie `Secure` + HSTS |
+| `OVITRAMPAS_TRUST_PROXY=1` | só se houver proxy NOSSO na frente (usa o `X-Forwarded-For`) |
+| `OVITRAMPAS_DOCS=1` | liga o Swagger (só em desenvolvimento) |
+| `OVITRAMPAS_SESSAO_OCIOSA_MIN` / `_SESSAO_MAX_HORAS` | expiração por inatividade (30) / absoluta (8h) |
+| `OVITRAMPAS_LOGIN_MAX_FALHAS` / `_LOGIN_BLOQUEIO_MIN` | bloqueio de conta (5 falhas → 15 min) |
+| `OVITRAMPAS_UPLOAD_MAX_BYTES` / `_IMPORT_MAX_LINHAS` | limites de importação (5 MB / 20 000 linhas) |
+
+O mapa completo de controles (OWASP, LGPD, ISO 27001), as **limitações conhecidas** e
+as pendências estão em [`../docs/seguranca.md`](../docs/seguranca.md).
+
+## Novas análises (ciclos e planilhas)
+
+Dado novo da GEVACZ entra pela aba **Coleta**, sem mexer no banco na mão:
+
+1. **Nova análise (novo ciclo):** abre um ciclo com início/fim (número automático). Ciclos
+   novos seguem a ordem cronológica -- o modelo de risco usa essa ordem pra decidir o que é
+   "anterior", então um ciclo novo não pode começar antes do mais recente.
+2. **Importar planilha** (`.csv` ou `.xlsx`, até 5 MB): primeiro **simula** (nada é gravado) e
+   mostra o que seria criado/atualizado/recusado; só grava ao confirmar, e **tudo ou nada**:
+   uma linha com erro barra a importação inteira. Aceita o layout das planilhas
+   "ContagemOvos ..." da GEVACZ (colunas `ID`, `Data início ciclo`, `Data fim ciclo`,
+   `Quantidade manual`, `Distrito`, `Bairro`; acento e maiúsculas não importam). Contagem em
+   branco = armadilha não coletada (não vira zero). Armadilha, bairro ou distrito que não
+   existem são cadastrados se a linha trouxer bairro/distrito. Reimportar a mesma planilha
+   **corrige** os valores, não duplica. As demais colunas da planilha (nomes e matrículas de
+   agentes, endereços) **não são lidas nem guardadas**.
+3. Depois de importar, o sistema recalcula o risco (quem tem permissão).
+
+> **Análise parcial é normal.** Cada bairro é avaliado no **seu** ciclo mais recente com
+> coleta, não no ciclo mais recente do sistema. Se um ciclo novo cobre só um distrito, os
+> demais mantêm a última avaliação (o cartão avisa "sem coleta no ciclo N: vale o último
+> dado") em vez de virarem "risco baixo" por terem 0 ovos.
+
+`POST /coleta/ciclos` e `POST /coleta/importar` (multipart; `simular=true` é o padrão).
+
+## Histórico por bairro
+
+Na aba **Índices**, o painel "Histórico por bairro" mostra, pro bairro escolhido (ou pelo
+botão "Ver histórico" nos cartões de Bairros e do Mapa): total de ovos por ciclo com a média
+histórica, média por armadilha, e o **risco em cada ciclo** (razão contra os limiares). Tem
+tabela com os mesmos números. `GET /dashboard/historico-bairro?bairro_id=N`. O risco de cada
+ciclo é reconstruído pela **mesma função** do cálculo oficial (`previsao.service.avaliar_risco`),
+então o gráfico nunca diverge do que o modelo diz (há teste cobrindo isso).
 
 ## Dashboard (frontend)
 
-`frontend/index.html` é uma página HTML/JS única, sem build/framework/dev
-server -- montada como estático pelo próprio FastAPI (`main.py`, via
-`StaticFiles`), então **um único `uvicorn main:app` já serve API + tela**.
+`frontend/` é HTML + `app.css` + `app.js` (e `login.html`/`login.js`), sem build/framework/dev
+server -- montado como estático pelo próprio FastAPI (`main.py`, via
+`StaticFiles`), então **um único `uvicorn main:app` já serve API + tela**. O JS e o CSS ficam
+em arquivos separados (não inline) de propósito: é o que permite uma CSP sem `unsafe-inline`.
 Decisão consistente com a skill do projeto (web responsivo único, sem
 apps/servidores separados, prazo de 1 mês).
 

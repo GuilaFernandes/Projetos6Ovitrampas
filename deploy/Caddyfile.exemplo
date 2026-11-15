@@ -1,0 +1,21 @@
+# Exemplo de proxy reverso com HTTPS automático (Let's Encrypt) na frente do sistema.
+# Troque ovitrampas.exemplo.gov.br pelo domínio real (o DNS precisa apontar pra este servidor).
+#
+# Suba o app SÓ em localhost, com:
+#   OVITRAMPAS_HTTPS=1   OVITRAMPAS_TRUST_PROXY=1
+#   python -m uvicorn main:app --host 127.0.0.1 --port 8000
+# O Caddy sobrescreve X-Forwarded-For com o IP real (é o que o app espera com TRUST_PROXY=1).
+
+ovitrampas.exemplo.gov.br {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8000 {
+		header_up X-Forwarded-For {remote_host}
+	}
+	header {
+		# o app já manda HSTS e CSP quando OVITRAMPAS_HTTPS=1; aqui só o que é do proxy
+		-Server
+	}
+	request_body {
+		max_size 6MB   # um pouco acima do limite de upload do app (5 MB)
+	}
+}

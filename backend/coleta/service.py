@@ -1,9 +1,24 @@
 """Único ponto de escrita/leitura nas tabelas de coleta. `previsao` e `dashboard`
 chamam estas funções -- nunca fazem query direto nos models de coleta."""
+from datetime import date
+
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from coleta import models
+
+# Ciclo de monitoramento é ~15 dias; o maior que já apareceu nas planilhas reais fica
+# bem abaixo disso. Passou de 62 dias é quase certamente erro de digitação na data.
+DURACAO_MAX_CICLO_DIAS = 62
+ANO_MIN, ANO_MAX = 2000, 2100
+
+
+class ErroColeta(ValueError):
+    """Regra de negócio violada (a rota converte em resposta HTTP com este `status`)."""
+
+    def __init__(self, mensagem: str, status: int = 422):
+        super().__init__(mensagem)
+        self.status = status
 
 
 def registrar_coleta(db: Session, armadilha_codigo: str, ciclo_numero: int, contagem_ovos: int) -> models.Coleta:
@@ -29,6 +44,81 @@ def registrar_coleta(db: Session, armadilha_codigo: str, ciclo_numero: int, cont
     return coleta
 
 
+def validar_janela_de_ciclo(data_inicio: date, data_fim: date) -> None:
+    if not (ANO_MIN <= data_inicio.year <= ANO_MAX and ANO_MIN <= data_fim.year <= ANO_MAX):
+        raise ErroColeta(f"As datas do ciclo precisam estar entre {ANO_MIN} e {ANO_MAX}.")
+    if data_fim < data_inicio:
+        raise ErroColeta("A data de fim do ciclo é anterior à de início.")
+    if (data_fim - data_inicio).days > DURACAO_MAX_CICLO_DIAS:
+        raise ErroColeta(f"Um ciclo não pode durar mais de {DURACAO_MAX_CICLO_DIAS} dias (confira as datas).")
+
+
+def proximo_numero_de_ciclo(db: Session) -> int:
+    ultimo = ciclo_mais_recente(db)
+    return ultimo.numero + 1 if ultimo else 1
+
+
+def validar_ciclo_novo_na_ordem(db: Session, data_inicio: date) -> None:
+    """O modelo de risco usa a ORDEM dos ciclos (`numero`) pra decidir o que é "anterior".
+    Por isso um ciclo novo nunca pode começar antes do mais recente já cadastrado."""
+    ultimo = ciclo_mais_recente(db)
+    if ultimo and data_inicio < ultimo.data_inicio:
+        raise ErroColeta(
+            f"Este ciclo começa antes do mais recente já cadastrado (nº {ultimo.numero}, início em "
+            f"{ultimo.data_inicio.strftime('%d/%m/%Y')}). Ciclos novos precisam seguir a ordem cronológica."
+        )
+
+
+def criar_ciclo(db: Session, data_inicio: date, data_fim: date, numero: int | None = None) -> models.Ciclo:
+    """Abre um ciclo novo (uma "nova análise"). `numero` é opcional: por padrão é o próximo da fila."""
+    validar_janela_de_ciclo(data_inicio, data_fim)
+    existente = db.query(models.Ciclo).filter_by(data_inicio=data_inicio, data_fim=data_fim).first()
+    if existente:
+        raise ErroColeta(f"Já existe o ciclo nº {existente.numero} com exatamente essas datas.", status=409)
+    validar_ciclo_novo_na_ordem(db, data_inicio)
+
+    proximo = proximo_numero_de_ciclo(db)
+    if numero is None:
+        numero = proximo
+    elif db.query(models.Ciclo).filter_by(numero=numero).first():
+        raise ErroColeta(f"Já existe um ciclo com o número {numero}.", status=409)
+    elif numero < proximo:
+        raise ErroColeta(f"O número precisa ser {proximo} ou maior (há ciclos mais recentes já cadastrados).")
+
+    ciclo = models.Ciclo(numero=numero, data_inicio=data_inicio, data_fim=data_fim)
+    db.add(ciclo)
+    db.commit()
+    db.refresh(ciclo)
+    return ciclo
+
+
+def obter_bairro(db: Session, bairro_id: int) -> models.Bairro | None:
+    return db.get(models.Bairro, bairro_id)
+
+
+def contar_armadilhas_do_bairro(db: Session, bairro_id: int) -> int:
+    return db.query(func.count(models.Armadilha.id)).filter(models.Armadilha.bairro_id == bairro_id).scalar() or 0
+
+
+def serie_historica_bairro(db: Session, bairro_id: int) -> list[tuple[models.Ciclo, int, int]]:
+    """[(ciclo, total de ovos, nº de armadilhas com coleta)] só dos ciclos em que o bairro
+    teve coleta, em ordem cronológica."""
+    linhas = (
+        db.query(
+            models.Ciclo,
+            func.coalesce(func.sum(models.Coleta.contagem_ovos), 0),
+            func.count(func.distinct(models.Armadilha.id)),
+        )
+        .join(models.Coleta, models.Coleta.ciclo_id == models.Ciclo.id)
+        .join(models.Armadilha, models.Coleta.armadilha_id == models.Armadilha.id)
+        .filter(models.Armadilha.bairro_id == bairro_id)
+        .group_by(models.Ciclo.id)
+        .order_by(models.Ciclo.numero)
+        .all()
+    )
+    return [(ciclo, int(total), int(n)) for ciclo, total, n in linhas]
+
+
 def listar_distritos(db: Session) -> list[models.Distrito]:
     return db.query(models.Distrito).all()
 
@@ -47,6 +137,18 @@ def listar_ciclos(db: Session) -> list[models.Ciclo]:
 
 def ciclo_mais_recente(db: Session) -> models.Ciclo | None:
     return db.query(models.Ciclo).order_by(models.Ciclo.numero.desc()).first()
+
+
+def ultimo_ciclo_com_coleta(db: Session, bairro_id: int) -> models.Ciclo | None:
+    """O ciclo mais recente em que ESTE bairro teve alguma coleta (None se nunca teve)."""
+    return (
+        db.query(models.Ciclo)
+        .join(models.Coleta, models.Coleta.ciclo_id == models.Ciclo.id)
+        .join(models.Armadilha, models.Coleta.armadilha_id == models.Armadilha.id)
+        .filter(models.Armadilha.bairro_id == bairro_id)
+        .order_by(models.Ciclo.numero.desc())
+        .first()
+    )
 
 
 def contagem_por_bairro_e_ciclo(db: Session, bairro_id: int, ciclo_id: int) -> int:

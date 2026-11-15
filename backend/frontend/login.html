@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#1f3d36" />
+<meta name="referrer" content="no-referrer" />
+<title>Entrar · Ovitrampas</title>
+<link rel="stylesheet" href="/app.css" />
+</head>
+<body class="pagina-login">
+<section class="login-caixa">
+  <div class="login-marca">
+    <svg viewBox="0 0 32 32" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3c5 6 8 10 8 14a8 8 0 0 1-16 0c0-4 3-8 8-14Z"/><path d="M12 18a4 4 0 0 0 4 4"/></svg>
+    <div><b>Ovitrampas</b><small>Vigilância · Recife</small></div>
+  </div>
+
+  <form id="form-login" autocomplete="on">
+    <h1>Entrar</h1>
+    <label><span>Usuário</span>
+      <input id="login-usuario" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="40" required />
+    </label>
+    <label><span>Senha</span>
+      <input id="login-senha" name="password" type="password" autocomplete="current-password" maxlength="128" required />
+    </label>
+    <p class="login-erro" id="login-erro" role="alert" hidden></p>
+    <button class="btn-grande" id="login-enviar" type="submit">Entrar</button>
+  </form>
+
+  <form id="form-mfa-config" autocomplete="off" hidden>
+    <h1>Ative a verificação em duas etapas</h1>
+    <p class="login-regras">Obrigatória para todos. 1) Instale um app autenticador (Google Authenticator, Microsoft Authenticator, Authy…). 2) Escaneie o QR code. 3) Digite o código de 6 dígitos que o app mostrar.</p>
+    <div id="mfa-qr" class="mfa-qr" role="img" aria-label="QR code para o aplicativo autenticador"></div>
+    <p class="login-regras">Sem câmera? Digite esta chave no app: <code id="mfa-segredo" class="mfa-segredo"></code></p>
+    <label><span>Código de 6 dígitos</span>
+      <input id="mfa-config-codigo" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="8" required />
+    </label>
+    <p class="login-erro" id="mfa-config-erro" role="alert" hidden></p>
+    <button class="btn-grande" id="mfa-config-enviar" type="submit">Ativar e entrar</button>
+    <button class="btn-link login-sair" id="mfa-config-sair" type="button">Cancelar</button>
+  </form>
+
+  <form id="form-mfa-verificar" autocomplete="off" hidden>
+    <h1>Verificação em duas etapas</h1>
+    <p class="login-regras">Digite o código de 6 dígitos do seu aplicativo autenticador. Perdeu o celular? Use um dos códigos de recuperação (formato abcde-fghij).</p>
+    <label><span>Código</span>
+      <input id="mfa-codigo" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="20" required />
+    </label>
+    <p class="login-erro" id="mfa-erro" role="alert" hidden></p>
+    <button class="btn-grande" id="mfa-enviar" type="submit">Verificar</button>
+    <button class="btn-link login-sair" id="mfa-sair" type="button">Cancelar</button>
+  </form>
+
+  <section id="mfa-codigos" hidden>
+    <h1>Guarde seus códigos de recuperação</h1>
+    <p class="login-regras">Cada código vale uma vez e só aparece agora. Guarde em lugar seguro (gerenciador de senhas ou papel). Se perder o celular, são eles que deixam você entrar.</p>
+    <pre id="mfa-codigos-lista" class="mfa-codigos"></pre>
+    <label class="mfa-confirma"><input type="checkbox" id="mfa-guardei" /> Guardei os códigos</label>
+    <button class="btn-grande" id="mfa-continuar" type="button" disabled>Continuar</button>
+  </section>
+
+  <form id="form-troca" autocomplete="off" hidden>
+    <h1>Defina uma nova senha</h1>
+    <p class="login-regras">Sua senha é temporária. Escolha uma nova para continuar: no mínimo 10 caracteres, sem ser só números nem conter seu usuário. Uma frase longa funciona bem.</p>
+    <label><span>Senha atual (temporária)</span>
+      <input id="troca-atual" name="current-password" type="password" autocomplete="current-password" maxlength="128" required />
+    </label>
+    <label><span>Nova senha</span>
+      <input id="troca-nova" name="new-password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required />
+    </label>
+    <label><span>Repita a nova senha</span>
+      <input id="troca-repete" name="new-password-confirm" type="password" autocomplete="new-password" minlength="10" maxlength="128" required />
+    </label>
+    <p class="login-erro" id="troca-erro" role="alert" hidden></p>
+    <button class="btn-grande" id="troca-enviar" type="submit">Salvar e entrar</button>
+    <button class="btn-link login-sair" id="troca-sair" type="button">Sair</button>
+  </form>
+
+  <p class="login-rodape">Acesso restrito à equipe autorizada.<br />Os acessos e as ações ficam registrados.</p>
+</section>
+<script src="/login.js" defer></script>
+</body>
+</html>

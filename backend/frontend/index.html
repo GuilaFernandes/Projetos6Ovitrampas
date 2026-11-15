@@ -5,340 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#1f3d36" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="referrer" content="no-referrer" />
 <title>Ovitrampas</title>
-<style>
-  :root {
-    --fundo: #f3efe6;
-    --papel: #fffdf8;
-    --linha: #e4ddcc;
-    --tinta: #1d2622;
-    --tinta-2: #5d675f;
-    --tinta-3: #8f978d;
-
-    --mata: #1f3d36;
-    --mata-2: #2c554b;
-    --folha: #d9e6d3;
-
-    --baixo: #3f8a5a;
-    --baixo-bg: #e1efe3;
-    --medio: #c98a1b;
-    --medio-bg: #f7ead0;
-    --alto: #c2432f;
-    --alto-bg: #f7dfd8;
-    --nd: #8f978d;
-    --nd-bg: #e9e6dc;
-
-    --raio: 18px;
-    --barra: 64px;
-  }
-
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-
-  html, body { height: 100%; }
-
-  body {
-    margin: 0;
-    background: #d8d2c2;
-    color: var(--tinta);
-    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
-    -webkit-font-smoothing: antialiased;
-  }
-
-  /* moldura: no celular ocupa a tela toda; em tela grande vira um "aparelho" centralizado */
-  .app {
-    position: relative;
-    max-width: 460px;
-    height: 100dvh;
-    margin: 0 auto;
-    background: var(--fundo);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
-  @media (min-width: 520px) {
-    body { display: grid; place-items: center; }
-    .app { height: min(880px, 96dvh); border-radius: 34px; box-shadow: 0 20px 60px rgba(40, 32, 12, .25); }
-  }
-
-  /* ---------- topo ---------- */
-  .topo {
-    background: var(--mata);
-    color: #f4f1e6;
-    padding: calc(env(safe-area-inset-top) + 16px) 20px 20px;
-    border-radius: 0 0 26px 26px;
-    flex-shrink: 0;
-  }
-  .topo-linha { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .marca { display: flex; align-items: center; gap: 10px; }
-  .marca svg { width: 30px; height: 30px; }
-  .marca b { font-size: 1.15rem; letter-spacing: .01em; }
-  .marca small { display: block; font-size: .72rem; opacity: .7; margin-top: 1px; }
-
-  .btn-icone {
-    width: 44px; height: 44px; border-radius: 14px; border: 0;
-    background: rgba(255,255,255,.12); color: inherit;
-    display: grid; place-items: center; cursor: pointer;
-  }
-  .btn-icone:active { background: rgba(255,255,255,.22); }
-  .btn-icone svg { width: 22px; height: 22px; }
-  .btn-icone.girando svg { animation: gira .8s linear infinite; }
-  @keyframes gira { to { transform: rotate(360deg); } }
-
-  .resumo { display: flex; gap: 10px; margin-top: 18px; }
-  .resumo div {
-    flex: 1; background: rgba(255,255,255,.09); border-radius: 14px; padding: 10px 12px;
-  }
-  .resumo b { display: block; font-size: 1.45rem; line-height: 1.1; }
-  .resumo span { font-size: .7rem; opacity: .75; }
-  .resumo .alerta b { color: #ffb4a3; }
-
-  /* ---------- conteúdo ---------- */
-  main { flex: 1; overflow-y: auto; padding: 16px 16px 24px; overscroll-behavior: contain; }
-  .aba { display: none; }
-  .aba.ativa { display: block; }
-
-  h2 { font-size: 1.05rem; margin: 4px 4px 4px; }
-  .dica { color: var(--tinta-2); font-size: .82rem; line-height: 1.45; margin: 0 4px 14px; }
-
-  select, input {
-    font: inherit; color: var(--tinta);
-    width: 100%; min-height: 48px; padding: 0 14px;
-    background: var(--papel); border: 1.5px solid var(--linha); border-radius: 14px;
-    appearance: none; -webkit-appearance: none;
-  }
-  select {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235d675f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-    background-repeat: no-repeat; background-position: right 14px center; padding-right: 38px;
-  }
-  select:focus, input:focus { outline: 0; border-color: var(--mata-2); box-shadow: 0 0 0 3px var(--folha); }
-
-  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 4px 12px; scrollbar-width: none; }
-  .chips::-webkit-scrollbar { display: none; }
-  .chip {
-    flex-shrink: 0; border: 1.5px solid var(--linha); background: var(--papel); color: var(--tinta-2);
-    border-radius: 999px; padding: 8px 14px; font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer;
-  }
-  .chip.on { background: var(--mata); border-color: var(--mata); color: #f4f1e6; }
-
-  /* ---------- cartões de lista ---------- */
-  .lista { display: flex; flex-direction: column; gap: 10px; }
-  .item {
-    position: relative; background: var(--papel); border-radius: var(--raio);
-    padding: 14px 14px 14px 20px; box-shadow: 0 1px 0 var(--linha);
-    overflow: hidden;
-  }
-  .item::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--cor, var(--nd)); }
-  .item.alto { --cor: var(--alto); }
-  .item.medio { --cor: var(--medio); }
-  .item.baixo { --cor: var(--baixo); }
-  .item.indisponivel { --cor: var(--nd); }
-
-  .item-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-  .item-nome { font-weight: 700; font-size: 1rem; }
-  .item-sub { color: var(--tinta-3); font-size: .76rem; margin-top: 2px; }
-
-  .selo { flex-shrink: 0; font-size: .72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
-  .selo.alto { background: var(--alto-bg); color: var(--alto); }
-  .selo.medio { background: var(--medio-bg); color: #8f5f0b; }
-  .selo.baixo { background: var(--baixo-bg); color: #2c6a43; }
-  .selo.indisponivel { background: var(--nd-bg); color: var(--tinta-2); }
-
-  .numeros { display: flex; gap: 18px; margin-top: 12px; }
-  .numeros div { font-size: .7rem; color: var(--tinta-3); }
-  .numeros b { display: block; font-size: 1.05rem; color: var(--tinta); margin-top: 1px; }
-
-  .status-linha { display: flex; gap: 6px; margin-top: 14px; }
-  .status-linha button {
-    flex: 1; min-height: 38px; border: 1.5px solid var(--linha); background: transparent; color: var(--tinta-2);
-    border-radius: 11px; font: inherit; font-size: .74rem; font-weight: 600; cursor: pointer;
-  }
-  .status-linha button.on { background: var(--mata); border-color: var(--mata); color: #f4f1e6; }
-
-  .vazio { text-align: center; color: var(--tinta-3); padding: 36px 16px; font-size: .9rem; }
-
-  /* ---------- formulário ---------- */
-  .form { display: flex; flex-direction: column; gap: 14px; background: var(--papel); padding: 18px; border-radius: var(--raio); }
-  .form label > span { display: block; font-size: .76rem; font-weight: 700; color: var(--tinta-2); margin: 0 2px 6px; }
-  .contador { display: flex; align-items: center; gap: 10px; }
-  .contador button {
-    width: 52px; height: 52px; flex-shrink: 0; border-radius: 16px; border: 1.5px solid var(--linha);
-    background: var(--fundo); font-size: 1.5rem; color: var(--mata); cursor: pointer;
-  }
-  .contador button:active { background: var(--folha); }
-  .contador input { text-align: center; font-size: 1.5rem; font-weight: 700; height: 52px; }
-
-  .btn-grande {
-    min-height: 54px; border: 0; border-radius: 16px; background: var(--mata); color: #f4f1e6;
-    font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer;
-  }
-  .btn-grande:active { background: var(--mata-2); }
-  .btn-grande:disabled { opacity: .55; }
-
-  /* ---------- barra inferior ---------- */
-  nav {
-    flex-shrink: 0; height: calc(var(--barra) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
-    background: var(--papel); border-top: 1px solid var(--linha); display: flex;
-  }
-  nav button {
-    flex: 1; border: 0; background: none; color: var(--tinta-3); font: inherit; font-size: .7rem; font-weight: 600;
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; position: relative;
-  }
-  nav button svg { width: 24px; height: 24px; }
-  nav button.ativa { color: var(--mata); }
-  nav button.ativa::before { content: ""; position: absolute; top: 0; width: 34px; height: 3px; border-radius: 0 0 3px 3px; background: var(--mata); }
-  .pontinho {
-    position: absolute; top: 8px; left: calc(50% + 7px); min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px;
-    background: var(--alto); color: #fff; font-size: .62rem; display: none; place-items: center;
-  }
-
-  /* ---------- mapa ---------- */
-  .mapa-caixa { background: var(--papel); border-radius: var(--raio); padding: 8px; margin-top: 12px; }
-  #mapa-svg { display: block; width: 100%; height: auto; touch-action: manipulation; }
-  /* fill "em branco" = bairro fora da base atual (nenhuma coleta chegou ainda) --
-     usa a mesma cor do fundo da página de propósito, pra sumir no mapa. */
-  #mapa-svg path { stroke: var(--papel); stroke-width: 1.2; stroke-linejoin: round; cursor: pointer; fill: var(--fundo); }
-  #mapa-svg path.sel { stroke: var(--tinta); stroke-width: 3; }
-  #mapa-svg path.alto { fill: var(--alto); }
-  #mapa-svg path.medio { fill: var(--medio); }
-  #mapa-svg path.baixo { fill: var(--baixo); }
-  /* "indisponível" = bairro TEM dado, só falta histórico -- textura hachurada
-     pra não se confundir com o "em branco" acima (mesma cor dava a impressão
-     errada de que quase nenhum bairro tinha dado). */
-  #mapa-svg path.indisponivel { fill: url(#hachura-indisponivel); }
-  #mapa-svg path.c0 { fill: #ece7d8; }
-  #mapa-svg path.c1 { fill: #e8cf9a; }
-  #mapa-svg path.c2 { fill: #dba25a; }
-  #mapa-svg path.c3 { fill: #c56a3a; }
-  #mapa-svg path.c4 { fill: #8f2f22; }
-  .legenda { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 8px 4px; font-size: .74rem; color: var(--tinta-2); }
-  .legenda i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
-  .legenda i.hachura { background: repeating-linear-gradient(45deg, #a89f88 0 2.5px, #ded7c4 2.5px 5px); }
-  .legenda i.branco { background: var(--fundo); border: 1px solid var(--linha); }
-  #mapa-detalhe { margin-top: 12px; }
-
-  /* ---------- indicadores ---------- */
-  .kpis-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
-  .kpi-tile { background: var(--papel); border-radius: 14px; padding: 12px 14px; }
-  .kpi-tile b { display: block; font-size: 1.35rem; line-height: 1.15; letter-spacing: -.01em; }
-  .kpi-tile span { display: block; font-size: .72rem; color: var(--tinta-2); margin-top: 2px; }
-  .kpi-tile.acento b { color: var(--alto); }
-
-  .painel {
-    background: var(--papel); border-radius: var(--raio); padding: 16px 16px 6px; margin-bottom: 16px;
-  }
-  .painel-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 2px; }
-  .painel h3 { font-size: .92rem; margin: 0; }
-  .painel select { min-height: 38px; font-size: .8rem; margin: 8px 0 4px; }
-  .painel .dica-mini { font-size: .74rem; color: var(--tinta-3); margin: 0 0 10px; }
-
-  /* linha de tendência */
-  #grafico-tendencia { display: block; width: 100%; height: 160px; touch-action: manipulation; }
-  .tendencia-linha { fill: none; stroke: var(--mata); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-  .tendencia-area { fill: var(--folha); opacity: .55; }
-  .tendencia-ponto { fill: var(--papel); stroke: var(--mata); stroke-width: 2.5; }
-  .tendencia-ponto.hover { fill: var(--mata); }
-  .tendencia-eixo { stroke: var(--linha); stroke-width: 1; }
-  .tendencia-guia { stroke: var(--tinta-3); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0; }
-  .tendencia-tooltip {
-    position: absolute; pointer-events: none; background: var(--tinta); color: #f4f1e6; font-size: .72rem;
-    padding: 5px 9px; border-radius: 8px; transform: translate(-50%, -130%); white-space: nowrap; opacity: 0; transition: opacity .1s;
-  }
-  .tendencia-wrap { position: relative; margin-bottom: 6px; }
-
-  /* barras horizontais (comparação / ranking) */
-  .barras-h { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; }
-  .barra-h-linha { display: grid; grid-template-columns: 84px 1fr 52px; align-items: center; gap: 8px; font-size: .78rem; }
-  .barra-h-rotulo { color: var(--tinta-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .barra-h-trilho { display: block; background: var(--fundo); border-radius: 999px; height: 14px; overflow: hidden; }
-  .barra-h-preenchido { display: block; height: 100%; border-radius: 999px; transition: width .3s ease; }
-  .barra-h-valor { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-
-  /* distribuição de risco (barra empilhada) */
-  .risco-empilhado { display: flex; height: 22px; border-radius: 999px; overflow: hidden; margin: 6px 0 12px; }
-  .risco-empilhado div { height: 100%; }
-  .risco-empilhado .seg-alto { background: var(--alto); }
-  .risco-empilhado .seg-medio { background: var(--medio); }
-  .risco-empilhado .seg-baixo { background: var(--baixo); }
-  .risco-empilhado .seg-indisponivel { background: repeating-linear-gradient(45deg, #a89f88 0 2.5px, #ded7c4 2.5px 5px); }
-
-  .sem-dado-mini { text-align: center; color: var(--tinta-3); font-size: .82rem; padding: 20px 8px; }
-
-  /* ---------- aviso ---------- */
-  #aviso {
-    position: absolute; left: 16px; right: 16px; bottom: calc(var(--barra) + env(safe-area-inset-bottom) + 12px);
-    background: var(--tinta); color: #f4f1e6; padding: 13px 16px; border-radius: 14px; font-size: .86rem; line-height: 1.35;
-    opacity: 0; transform: translateY(10px); pointer-events: none; transition: .2s; z-index: 5;
-  }
-  #aviso.on { opacity: 1; transform: none; }
-  #aviso.erro { background: var(--alto); }
-
-  /* ---------- sistema web (telas grandes) ----------
-     Mesmo conteúdo, mesmo JS, mesmos dados -- só a disposição muda: em vez do
-     "aparelho" de celular centralizado, vira um sistema web de verdade (barra
-     lateral fixa + cabeçalho no topo + conteúdo em grade), como o resto do
-     time normalmente vê num navegador de desktop. Abaixo de 820px continua a
-     versão mobile já existente (a barra inferior de abas), pensada pro agente
-     de campo usando o telefone. */
-  @media (min-width: 820px) {
-    body { display: block; place-items: unset; background: var(--fundo); }
-
-    .app {
-      max-width: none; width: 100%; height: 100dvh; margin: 0;
-      border-radius: 0; box-shadow: none;
-      display: grid; grid-template-columns: 232px 1fr; grid-template-rows: auto 1fr;
-      grid-template-areas: "topo topo" "nav main";
-    }
-
-    /* faixa do topo bem mais baixa que no celular: logo e KPIs lado a lado
-       numa linha só, em vez de empilhados com respiro de app de telefone. */
-    .topo {
-      grid-area: topo; border-radius: 0; padding: 12px 28px;
-      display: flex; align-items: center; gap: 32px;
-    }
-    .topo-linha { flex-shrink: 0; }
-    .resumo { flex: 1; margin-top: 0; max-width: 640px; }
-    .resumo div { flex: 1; min-width: 96px; padding: 6px 12px; }
-    .resumo b { font-size: 1.1rem; }
-    .resumo span { font-size: .64rem; }
-    .btn-icone { width: 36px; height: 36px; margin-left: auto; }
-    .btn-icone svg { width: 18px; height: 18px; }
-
-    nav {
-      grid-area: nav; flex-direction: column; height: auto; width: 232px;
-      border-top: 0; border-right: 1px solid var(--linha); justify-content: flex-start;
-      padding: 18px 10px; gap: 4px;
-    }
-    nav button {
-      flex: none; flex-direction: row; justify-content: flex-start; gap: 12px;
-      padding: 11px 14px; border-radius: 12px; font-size: .84rem;
-    }
-    nav button:hover { background: var(--fundo); }
-    nav button.ativa { background: var(--folha); }
-    nav button.ativa::before { display: none; } /* era o tracinho de cima da barra inferior */
-    .pontinho { position: static; margin-left: auto; }
-
-    main { grid-area: main; padding: 28px 32px 40px; }
-    .aba.ativa { max-width: 1180px; }
-
-    .kpis-grid { grid-template-columns: repeat(4, 1fr); }
-
-    /* Alertas e Bairros: cartões em grade de várias colunas em vez de lista única. */
-    .lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); align-items: start; }
-
-    /* Indicadores: os painéis (tendência, distribuição, comparação, ranking,
-       alertas) lado a lado em 2 colunas -- só o título/KPIs ficam largura cheia. */
-    #aba-indicadores.ativa { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; align-content: start; }
-    #aba-indicadores.ativa > h2, #aba-indicadores.ativa > .dica, #aba-indicadores.ativa > .kpis-grid { grid-column: 1 / -1; }
-
-    /* Coleta: formulário não precisa esticar a tela toda. */
-    #aba-coleta .form { max-width: 480px; }
-
-    /* Mapa: caixa do mapa ganha uma largura confortável em vez de esticar até o fim. */
-    .mapa-caixa { max-width: 720px; }
-  }
-</style>
+<link rel="stylesheet" href="/app.css" />
 </head>
-<body>
+<!-- "carregando" esconde a tela até o app confirmar a sessão (sem login, nada aparece) -->
+<body class="carregando">
 <div class="app">
 
   <header class="topo">
@@ -347,9 +19,15 @@
         <svg viewBox="0 0 32 32" fill="none" stroke="#d9e6d3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3c5 6 8 10 8 14a8 8 0 0 1-16 0c0-4 3-8 8-14Z"/><path d="M12 18a4 4 0 0 0 4 4"/></svg>
         <div><b>Ovitrampas</b><small>Vigilância · Recife</small></div>
       </div>
-      <button class="btn-icone" id="btn-recalcular" aria-label="Recalcular risco">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
-      </button>
+      <div class="topo-acoes">
+        <span class="usuario-chip" id="usuario-chip"></span>
+        <button class="btn-icone" id="btn-recalcular" aria-label="Recalcular risco" title="Recalcular risco">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
+        </button>
+        <button class="btn-icone" id="btn-sair" aria-label="Sair" title="Sair">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+        </button>
+      </div>
     </div>
     <div class="resumo">
       <div><b id="kpi-bairros">—</b><span>bairros</span></div>
@@ -365,7 +43,7 @@
       <h2>Alertas</h2>
       <p class="dica">Bairros com risco alto no ciclo mais recente. Marque o andamento de cada um.</p>
       <label><select id="filtro-distrito"><option value="">Todos os distritos</option></select></label>
-      <div style="height:12px"></div>
+      <div class="espaco-12"></div>
       <div id="alertas-container" class="lista"><p class="vazio">Carregando…</p></div>
     </section>
 
@@ -374,7 +52,7 @@
       <h2>Risco por bairro</h2>
       <p class="dica">Contagem do ciclo atual comparada com a média dos ciclos anteriores.</p>
       <input id="busca-bairro" type="search" placeholder="Buscar bairro…" />
-      <div style="height:12px"></div>
+      <div class="espaco-12"></div>
       <div class="chips" id="chips-risco">
         <button class="chip on" data-nivel="">Todos</button>
         <button class="chip" data-nivel="alto">Alto</button>
@@ -399,21 +77,71 @@
 
     <!-- COLETA -->
     <section class="aba" id="aba-coleta">
-      <h2>Registrar coleta</h2>
-      <p class="dica">Digite a contagem de ovos da palheta. Se enviar a mesma armadilha e ciclo de novo, o valor anterior é corrigido.</p>
-      <form id="form-coleta" class="form">
-        <label><span>Bairro</span><select id="coleta-bairro" required></select></label>
-        <label><span>Armadilha</span><select id="coleta-armadilha" required></select></label>
-        <label><span>Ciclo</span><select id="coleta-ciclo" required></select></label>
-        <label><span>Ovos contados</span>
-          <div class="contador">
-            <button type="button" id="menos" aria-label="Menos um">−</button>
-            <input id="coleta-contagem" type="number" inputmode="numeric" min="0" value="0" required />
-            <button type="button" id="mais" aria-label="Mais um">+</button>
-          </div>
-        </label>
-        <button type="submit" class="btn-grande" id="btn-registrar">Registrar coleta</button>
-      </form>
+      <div class="coleta-grade">
+
+        <div id="card-registrar">
+          <h2>Registrar coleta</h2>
+          <p class="dica">Digite a contagem de ovos da palheta. Se enviar a mesma armadilha e ciclo de novo, o valor anterior é corrigido.</p>
+          <form id="form-coleta" class="form">
+            <label><span>Bairro</span><select id="coleta-bairro" required></select></label>
+            <label><span>Armadilha</span><select id="coleta-armadilha" required></select></label>
+            <label><span>Ciclo</span><select id="coleta-ciclo" required></select></label>
+            <label><span>Ovos contados</span>
+              <div class="contador">
+                <button type="button" id="menos" aria-label="Menos um">−</button>
+                <input id="coleta-contagem" type="number" inputmode="numeric" min="0" max="100000" value="0" required />
+                <button type="button" id="mais" aria-label="Mais um">+</button>
+              </div>
+            </label>
+            <button type="submit" class="btn-grande" id="btn-registrar">Registrar coleta</button>
+          </form>
+        </div>
+
+        <div id="card-ciclo" hidden>
+          <h2>Nova análise (novo ciclo)</h2>
+          <p class="dica">Abre um ciclo novo para receber contagens, à mão ou por planilha. Os ciclos seguem a ordem cronológica: o novo não pode começar antes do último cadastrado.</p>
+          <form id="form-ciclo" class="form">
+            <label><span>Número do ciclo <small id="ciclo-sugestao"></small></span>
+              <input id="ciclo-numero" type="number" min="1" max="100000" inputmode="numeric" placeholder="automático" />
+            </label>
+            <div class="duas-colunas">
+              <label><span>Início</span><input id="ciclo-inicio" type="date" required /></label>
+              <label><span>Fim</span><input id="ciclo-fim" type="date" required /></label>
+            </div>
+            <button type="submit" class="btn-grande" id="btn-criar-ciclo">Criar ciclo</button>
+          </form>
+        </div>
+
+        <div id="card-importar" hidden>
+          <h2>Importar planilha de análise</h2>
+          <p class="dica">Traz uma análise inteira de uma vez (.csv ou .xlsx). Primeiro simula: nada é gravado até você confirmar, e se alguma linha tiver erro, nada entra.</p>
+          <form id="form-importar" class="form">
+            <label><span>Arquivo (.csv ou .xlsx, até 5 MB)</span>
+              <input id="importar-arquivo" type="file" accept=".csv,.xlsx" required />
+            </label>
+            <div class="duas-colunas">
+              <label><span>Início do ciclo</span><input id="importar-inicio" type="date" /></label>
+              <label><span>Fim do ciclo</span><input id="importar-fim" type="date" /></label>
+            </div>
+            <p class="dica-mini">As datas só são necessárias se a planilha não tiver as colunas de início e fim do ciclo.</p>
+            <details class="ajuda-formato">
+              <summary>Como a planilha deve ser</summary>
+              <p>Uma linha por armadilha. Colunas reconhecidas (acento e maiúsculas não importam):</p>
+              <ul>
+                <li><b>ID</b> (ou Armadilha) — código da armadilha. <em>Obrigatória</em></li>
+                <li><b>Quantidade manual</b> (ou Contagem) — ovos contados. <em>Obrigatória</em>; em branco = não coletada</li>
+                <li><b>Data início ciclo</b> e <b>Data fim ciclo</b> — dd/mm/aaaa</li>
+                <li><b>Bairro</b> e <b>Distrito</b> (número) — só para cadastrar armadilha nova</li>
+              </ul>
+              <p>É o mesmo layout das planilhas “ContagemOvos …” que a GEVACZ envia.</p>
+            </details>
+            <button type="submit" class="btn-grande" id="btn-simular">Simular importação</button>
+          </form>
+          <div id="importar-resultado" aria-live="polite"></div>
+          <button type="button" class="btn-grande btn-confirmar" id="btn-confirmar-importacao" hidden>Confirmar e gravar</button>
+        </div>
+
+      </div>
     </section>
 
     <!-- INDICADORES -->
@@ -422,6 +150,33 @@
       <p class="dica">Visão geral pra apoiar decisão de gestores: cobertura, tendência e comparação entre distritos.</p>
 
       <div class="kpis-grid" id="indicadores-kpis"></div>
+
+      <div class="painel painel-largo" id="painel-historico">
+        <div class="painel-topo"><h3>Histórico por bairro</h3></div>
+        <select id="hist-bairro" aria-label="Escolha um bairro"></select>
+        <p class="dica-mini" id="hist-subtitulo"></p>
+        <div class="kpis-grid kpis-mini" id="hist-kpis"></div>
+        <div class="graficos-grade">
+          <figure class="grafico-bloco">
+            <figcaption>Total de ovos por ciclo</figcaption>
+            <div class="grafico" id="hist-grafico-total" role="img" aria-label="Gráfico de linha: total de ovos por ciclo"></div>
+            <div class="legenda" id="hist-legenda-total"></div>
+          </figure>
+          <figure class="grafico-bloco">
+            <figcaption>Média de ovos por armadilha</figcaption>
+            <div class="grafico" id="hist-grafico-media" role="img" aria-label="Gráfico de linha: média de ovos por armadilha em cada ciclo"></div>
+          </figure>
+          <figure class="grafico-bloco largo">
+            <figcaption>Risco em cada ciclo <small>razão = contagem ÷ média histórica</small></figcaption>
+            <div class="grafico" id="hist-grafico-risco" role="img" aria-label="Gráfico de barras: razão entre a contagem do ciclo e a média histórica"></div>
+            <div class="legenda" id="hist-legenda-risco"></div>
+          </figure>
+        </div>
+        <details class="ajuda-formato">
+          <summary>Ver os números em tabela</summary>
+          <div class="tabela-rolavel"><table id="hist-tabela"></table></div>
+        </details>
+      </div>
 
       <div class="painel">
         <div class="painel-topo"><h3>Tendência de ovos por ciclo</h3></div>
@@ -458,6 +213,56 @@
         <div class="barras-h" id="indicadores-alertas-status"></div>
       </div>
     </section>
+
+    <!-- ADMINISTRAÇÃO (só aparece pra quem tem permissão) -->
+    <section class="aba" id="aba-admin">
+      <h2>Administração</h2>
+      <p class="dica">Usuários, perfis de acesso e trilha de auditoria. Tudo aqui é registrado.</p>
+      <div class="admin-grade">
+
+        <div class="painel">
+          <div class="painel-topo"><h3>Novo usuário</h3></div>
+          <form id="form-usuario" class="form-compacto">
+            <label><span>Usuário (login)</span><input id="usr-username" required minlength="3" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" /></label>
+            <label><span>Nome</span><input id="usr-nome" required maxlength="120" autocomplete="off" /></label>
+            <label><span>Perfil</span><select id="usr-papel"></select></label>
+            <label id="usr-distrito-rotulo" hidden><span>Restringir a um distrito (opcional)</span><select id="usr-distrito"></select></label>
+            <button type="submit" class="btn-grande">Criar usuário</button>
+          </form>
+          <div class="caixa-senha" id="usr-senha-caixa" hidden>
+            <p><b>Senha temporária</b> de <span id="usr-senha-quem"></span> — aparece só desta vez:</p>
+            <code id="usr-senha-valor"></code>
+            <p class="dica-mini">A pessoa será obrigada a trocá-la no primeiro acesso. Entregue por um canal seguro.</p>
+            <button type="button" class="chip" id="usr-senha-fechar">Já anotei</button>
+          </div>
+          <details class="ajuda-formato">
+            <summary>O que cada perfil pode</summary>
+            <ul>
+              <li><b>admin</b> — tudo, inclusive usuários e auditoria</li>
+              <li><b>analista</b> — cria ciclos, importa planilhas, registra coletas e recalcula o risco</li>
+              <li><b>supervisor</b> — trata alertas (só os do seu distrito, se tiver um)</li>
+              <li><b>agente</b> — lança a contagem das palhetas em campo</li>
+              <li><b>gestor</b> — só consulta painéis e indicadores</li>
+            </ul>
+          </details>
+        </div>
+
+        <div class="painel painel-largo">
+          <div class="painel-topo"><h3>Usuários</h3></div>
+          <div class="tabela-rolavel"><table id="tabela-usuarios"></table></div>
+        </div>
+
+        <div class="painel painel-largo">
+          <div class="painel-topo"><h3>Trilha de auditoria</h3></div>
+          <div class="filtros-inline">
+            <select id="aud-acao" aria-label="Filtrar por ação"><option value="">Todas as ações</option></select>
+            <button type="button" class="chip" id="aud-atualizar">Atualizar</button>
+          </div>
+          <div class="tabela-rolavel"><table id="tabela-auditoria"></table></div>
+        </div>
+
+      </div>
+    </section>
   </main>
 
   <div id="aviso" role="status"></div>
@@ -475,7 +280,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
       Mapa
     </button>
-    <button data-aba="coleta">
+    <button data-aba="coleta" id="nav-coleta">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h4"/></svg>
       Coleta
     </button>
@@ -483,670 +288,13 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M12 20V4M20 20v-7"/></svg>
       Índices
     </button>
+    <button data-aba="admin" id="nav-admin" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v5c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+      Admin
+    </button>
   </nav>
 </div>
 
-<script>
-const API = ""; // mesma origem (servido pelo próprio FastAPI)
-
-let bairrosPorId = {};
-let distritosPorId = {};
-let armadilhas = [];
-let riscos = [];
-let ciclosGlobal = [];
-let distritosLista = [];
-let totalBairrosCache = null; // bairros do Recife inteiro (do bairros.geojson) -- pro % de cobertura
-let indicadoresCarregados = false;
-
-const NIVEL_LABEL = { baixo: "Baixo", medio: "Médio", alto: "Alto", indisponivel: "Indisponível" };
-const STATUS_ALERTA = [
-  ["novo", "Novo"],
-  ["visto", "Visto"],
-  ["em_acao", "Em ação"],
-  ["resolvido", "Resolvido"],
-];
-
-const $ = (id) => document.getElementById(id);
-
-function esc(texto) {
-  return String(texto).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
-
-async function buscarJson(caminho, opcoes) {
-  const resp = await fetch(API + caminho, opcoes);
-  if (!resp.ok) throw new Error(`${caminho} -> HTTP ${resp.status}`);
-  return resp.json();
-}
-
-function formatarNumero(valor, casas = 1) {
-  if (valor === null || valor === undefined) return "—";
-  return Number(valor).toFixed(casas).replace(".", ",");
-}
-
-let timerAviso;
-function mostrarStatus(msg, erro = false) {
-  const el = $("aviso");
-  el.textContent = msg;
-  el.classList.toggle("erro", erro);
-  el.classList.add("on");
-  clearTimeout(timerAviso);
-  timerAviso = setTimeout(() => el.classList.remove("on"), erro ? 5000 : 3200);
-}
-
-/* ---------- abas ---------- */
-document.querySelectorAll("nav button").forEach((b) =>
-  b.addEventListener("click", () => {
-    document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("ativa", x === b));
-    document.querySelectorAll(".aba").forEach((a) => a.classList.toggle("ativa", a.id === `aba-${b.dataset.aba}`));
-    document.querySelector("main").scrollTop = 0;
-  }),
-);
-
-/* ---------- referências ---------- */
-function nomeBairro(id) { return bairrosPorId[id]?.nome ?? `#${id}`; }
-function nomeDistritoDoBairro(id) { return distritosPorId[bairrosPorId[id]?.distrito_id] ?? "—"; }
-
-function preencher(select, itens, valorDe, rotuloDe) {
-  select.innerHTML = "";
-  for (const item of itens) {
-    const opt = document.createElement("option");
-    opt.value = valorDe(item);
-    opt.textContent = rotuloDe(item);
-    select.appendChild(opt);
-  }
-}
-
-function armadilhasDoBairro() {
-  const bairroId = Number($("coleta-bairro").value);
-  preencher($("coleta-armadilha"), armadilhas.filter((a) => a.bairro_id === bairroId), (a) => a.codigo, (a) => a.codigo);
-}
-
-async function carregarReferencias() {
-  const [distritos, bairros, arms, ciclos] = await Promise.all([
-    buscarJson("/coleta/distritos"),
-    buscarJson("/coleta/bairros"),
-    buscarJson("/coleta/armadilhas"),
-    buscarJson("/coleta/ciclos"),
-  ]);
-  distritosPorId = Object.fromEntries(distritos.map((d) => [d.id, d.nome]));
-  bairrosPorId = Object.fromEntries(bairros.map((b) => [b.id, b]));
-  armadilhas = arms;
-  distritosLista = distritos;
-  ciclosGlobal = ciclos;
-
-  const opcaoTodos = '<option value="">Todos os distritos</option>';
-  $("filtro-distrito").innerHTML = opcaoTodos;
-  for (const d of distritos) $("filtro-distrito").insertAdjacentHTML("beforeend", `<option value="${d.id}">${esc(d.nome)}</option>`);
-
-  const ordenados = [...bairros].sort((a, b) => a.nome.localeCompare(b.nome));
-  preencher($("coleta-bairro"), ordenados, (b) => b.id, (b) => b.nome);
-  armadilhasDoBairro();
-
-  // "Contagem" do ciclo mais recente vem primeiro (e fica selecionada por padrão): é o modo que
-  // mostra dado de todos os bairros já monitorados, mesmo sem histórico pra calcular risco --
-  // "Risco atual" só colore os poucos bairros que já têm os ciclos anteriores exigidos.
-  $("mapa-modo").innerHTML = "";
-  const ciclosDesc = [...ciclos].reverse();
-  ciclosDesc.forEach((c, i) => {
-    const data = c.data_inicio ? ` · ${new Date(c.data_inicio + "T00:00").toLocaleDateString("pt-BR")}` : "";
-    const rotulo = i === 0 ? `Contagem · Ciclo ${c.numero}${data} (mais recente)` : `Contagem · Ciclo ${c.numero}${data}`;
-    $("mapa-modo").insertAdjacentHTML("beforeend", `<option value="${c.numero}">${rotulo}</option>`);
-  });
-  $("mapa-modo").insertAdjacentHTML("beforeend", '<option value="risco">Risco calculado (só bairros com histórico)</option>');
-
-  preencher($("coleta-ciclo"), [...ciclos].reverse(), (c) => c.numero, (c) => {
-    const data = c.data_inicio ? ` · ${new Date(c.data_inicio + "T00:00").toLocaleDateString("pt-BR")}` : "";
-    return `Ciclo ${c.numero}${data}`;
-  });
-}
-
-/* ---------- resumo do topo ---------- */
-function atualizarKpis(alertas) {
-  $("kpi-bairros").textContent = riscos.length;
-  $("kpi-risco-alto").textContent = riscos.filter((r) => r.nivel_risco === "alto").length;
-  $("kpi-alertas").textContent = alertas.length;
-  $("kpi-atualizado").textContent = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  const p = $("pontinho");
-  p.textContent = alertas.length;
-  p.style.display = alertas.length ? "grid" : "none";
-}
-
-/* ---------- alertas ---------- */
-async function carregarAlertas() {
-  const distrito = $("filtro-distrito").value;
-  const query = distrito ? `?distrito_id=${distrito}` : "";
-  const alertas = await buscarJson(`/dashboard/central-de-alertas${query}`);
-  const container = $("alertas-container");
-
-  if (alertas.length === 0) {
-    container.innerHTML = '<p class="vazio">Nenhum alerta no momento. 🌿</p>';
-    return alertas;
-  }
-
-  container.innerHTML = alertas.map((a) => `
-    <article class="item alto" data-id="${a.id}">
-      <div class="item-topo">
-        <div>
-          <div class="item-nome">${esc(nomeBairro(a.bairro_id))}</div>
-          <div class="item-sub">${esc(nomeDistritoDoBairro(a.bairro_id))} · ${new Date(a.criado_em).toLocaleDateString("pt-BR")}</div>
-        </div>
-        <span class="selo alto">${formatarNumero(a.razao, 1)}× a média</span>
-      </div>
-      <div class="numeros">
-        <div>Ciclo atual<b>${a.contagem_atual}</b></div>
-        <div>Média histórica<b>${formatarNumero(a.media_historica)}</b></div>
-      </div>
-      <div class="status-linha">
-        ${STATUS_ALERTA.map(([v, r]) => `<button data-status="${v}" class="${v === a.status ? "on" : ""}">${r}</button>`).join("")}
-      </div>
-    </article>
-  `).join("");
-
-  container.querySelectorAll(".item").forEach((card) => {
-    card.querySelectorAll("[data-status]").forEach((btn) =>
-      btn.addEventListener("click", async () => {
-        const id = card.dataset.id;
-        const novo = btn.dataset.status;
-        try {
-          await buscarJson(`/previsao/alertas/${id}/status?novo_status=${novo}`, { method: "POST" });
-          mostrarStatus(`Alerta marcado como "${STATUS_ALERTA.find(([v]) => v === novo)[1]}".`);
-          if (novo === "resolvido") {
-            await atualizarTudo();
-          } else {
-            card.querySelectorAll("[data-status]").forEach((b) => b.classList.toggle("on", b === btn));
-          }
-        } catch (err) {
-          mostrarStatus(`Não foi possível atualizar o alerta. ${err.message}`, true);
-        }
-      }),
-    );
-  });
-
-  return alertas;
-}
-
-/* ---------- risco por bairro ---------- */
-let nivelAtivo = "";
-
-function desenharRisco() {
-  const container = $("risco-container");
-  if (riscos.length === 0) {
-    container.innerHTML = '<p class="vazio">Nenhum cálculo ainda. Toque em ↻ no topo para calcular.</p>';
-    return;
-  }
-  const termo = $("busca-bairro").value.trim().toLowerCase();
-  const lista = riscos
-    .filter((r) => !nivelAtivo || r.nivel_risco === nivelAtivo)
-    .filter((r) => !termo || nomeBairro(r.bairro_id).toLowerCase().includes(termo))
-    .sort((a, b) => nomeBairro(a.bairro_id).localeCompare(nomeBairro(b.bairro_id)));
-
-  if (lista.length === 0) {
-    container.innerHTML = '<p class="vazio">Nenhum bairro encontrado.</p>';
-    return;
-  }
-
-  container.innerHTML = lista.map((r) => `
-    <article class="item ${esc(r.nivel_risco)}">
-      <div class="item-topo">
-        <div>
-          <div class="item-nome">${esc(nomeBairro(r.bairro_id))}</div>
-          <div class="item-sub">${esc(nomeDistritoDoBairro(r.bairro_id))}</div>
-        </div>
-        <span class="selo ${esc(r.nivel_risco)}">${esc(NIVEL_LABEL[r.nivel_risco] ?? r.nivel_risco)}</span>
-      </div>
-      <div class="numeros">
-        <div>Ciclo atual<b>${r.contagem_atual}</b></div>
-        <div>Média<b>${formatarNumero(r.media_historica)}</b></div>
-        <div>Razão<b>${r.razao === null ? "—" : formatarNumero(r.razao, 2) + "×"}</b></div>
-        <div>Ciclos<b>${r.ciclos_considerados}</b></div>
-      </div>
-    </article>
-  `).join("");
-}
-
-async function carregarRisco() {
-  riscos = await buscarJson("/dashboard/risco-por-bairro");
-  desenharRisco();
-}
-
-$("busca-bairro").addEventListener("input", desenharRisco);
-$("chips-risco").addEventListener("click", (ev) => {
-  const chip = ev.target.closest(".chip");
-  if (!chip) return;
-  nivelAtivo = chip.dataset.nivel;
-  document.querySelectorAll("#chips-risco .chip").forEach((c) => c.classList.toggle("on", c === chip));
-  desenharRisco();
-});
-
-/* ---------- mapa ---------- */
-const semAcento = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().trim();
-const NS = "http://www.w3.org/2000/svg";
-
-let geo = null;            // features com o caminho SVG já calculado
-let bairroPorNome = {};    // nome sem acento -> bairro
-let contagensCiclo = {};   // bairro_id -> contagem (quando um ciclo está selecionado)
-let bairroSelecionado = null;
-
-function montarGeometria(json) {
-  const pontos = [];
-  const percorre = (c, fn) => (typeof c[0] === "number" ? fn(c) : c.forEach((x) => percorre(x, fn)));
-  json.features.forEach((f) => percorre(f.geometry.coordinates, (p) => pontos.push(p)));
-  const lons = pontos.map((p) => p[0]);
-  const lats = pontos.map((p) => p[1]);
-  const minLon = Math.min(...lons), maxLat = Math.max(...lats);
-  const latMedia = (maxLat + Math.min(...lats)) / 2;
-  const kx = Math.cos((latMedia * Math.PI) / 180);
-  const largura = (Math.max(...lons) - minLon) * kx;
-  const altura = maxLat - Math.min(...lats);
-  const escala = 1000 / Math.max(largura, altura);
-  const proj = (p) => [((p[0] - minLon) * kx * escala).toFixed(1), ((maxLat - p[1]) * escala).toFixed(1)];
-
-  const svg = $("mapa-svg");
-  svg.setAttribute("viewBox", `0 0 ${(largura * escala).toFixed(0)} ${(altura * escala).toFixed(0)}`);
-
-  return json.features.map((f) => {
-    const poligonos = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
-    const d = poligonos
-      .map((poli) => poli.map((anel) => "M" + anel.map((p) => proj(p).join(",")).join("L") + "Z").join(""))
-      .join("");
-    return { nome: f.properties.nome, d };
-  });
-}
-
-function nivelDoBairro(id) {
-  return riscos.find((r) => r.bairro_id === id)?.nivel_risco ?? "indisponivel";
-}
-
-function classesCiclo() {
-  const valores = Object.values(contagensCiclo).filter((v) => v > 0).sort((a, b) => a - b);
-  if (valores.length === 0) return [];
-  const q = (p) => valores[Math.min(valores.length - 1, Math.floor(p * valores.length))];
-  return [...new Set([q(0.25), q(0.5), q(0.75)])]; // limites superiores das classes 1..3; acima = classe 4
-}
-
-function classeDoValor(v, limites) {
-  if (v <= 0) return "c0";
-  const i = limites.findIndex((l) => v <= l);
-  return `c${(i === -1 ? limites.length : i) + 1}`;
-}
-
-async function desenharMapa() {
-  const modo = $("mapa-modo").value;
-  const svg = $("mapa-svg");
-  if (!geo) {
-    const json = await buscarJson("/bairros.geojson");
-    geo = montarGeometria(json);
-    bairroPorNome = Object.fromEntries(Object.values(bairrosPorId).map((b) => [semAcento(b.nome), b]));
-    svg.innerHTML = "";
-
-    // padrão hachurado usado por path.indisponivel (ver CSS) -- criado uma vez
-    // aqui porque svg.innerHTML="" acima apagaria uma <defs> escrita no HTML.
-    const defs = document.createElementNS(NS, "defs");
-    defs.innerHTML = `
-      <pattern id="hachura-indisponivel" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-        <rect width="6" height="6" fill="#ded7c4" />
-        <rect width="2.5" height="6" fill="#a89f88" />
-      </pattern>`;
-    svg.appendChild(defs);
-
-    for (const g of geo) {
-      const p = document.createElementNS(NS, "path");
-      p.setAttribute("d", g.d);
-      p.dataset.nome = g.nome;
-      svg.appendChild(p);
-    }
-    svg.addEventListener("click", (ev) => {
-      const p = ev.target.closest("path");
-      if (p) selecionarBairro(p.dataset.nome);
-    });
-  }
-
-  contagensCiclo = {};
-  let limites = [];
-  if (modo !== "risco") {
-    const lista = await buscarJson(`/dashboard/contagem-por-bairro?ciclo_numero=${modo}`);
-    contagensCiclo = Object.fromEntries(lista.map((x) => [x.bairro_id, x.contagem]));
-    limites = classesCiclo();
-  }
-
-  svg.querySelectorAll("path").forEach((p) => {
-    const b = bairroPorNome[p.dataset.nome];
-    const sel = p.classList.contains("sel");
-    p.setAttribute("class", sel ? "sel" : "");
-    if (!b) return;
-    p.classList.add(modo === "risco" ? nivelDoBairro(b.id) : classeDoValor(contagensCiclo[b.id] ?? 0, limites));
-  });
-
-  $("mapa-legenda").innerHTML =
-    modo === "risco"
-      ? [
-          [`<i style="background:var(--alto)"></i>`, "Alto"],
-          [`<i style="background:var(--medio)"></i>`, "Médio"],
-          [`<i style="background:var(--baixo)"></i>`, "Baixo"],
-          [`<i class="hachura"></i>`, "Indisponível (monitorado, sem histórico ainda)"],
-          [`<i class="branco"></i>`, "Fora da base de dado atual"],
-        ].map(([sw, r]) => `<span>${sw}${r}</span>`).join("")
-      : ["#ece7d8", "#e8cf9a", "#dba25a", "#c56a3a", "#8f2f22"]
-          .map((c, i) => `<span><i style="background:${c}"></i>${["Zero", "Baixo", "Médio", "Alto", "Muito alto"][i]}</span>`).join("") +
-        `<span><i class="branco"></i>Fora da base de dado atual</span>`;
-
-  if (bairroSelecionado) selecionarBairro(bairroSelecionado);
-}
-
-function selecionarBairro(nome) {
-  bairroSelecionado = nome;
-  $("mapa-svg").querySelectorAll("path").forEach((p) => p.classList.toggle("sel", p.dataset.nome === nome));
-  const alvo = $("mapa-svg").querySelector(`path[data-nome="${CSS.escape(nome)}"]`);
-  if (alvo) alvo.parentNode.appendChild(alvo); // traz o contorno pra frente
-  const b = bairroPorNome[nome];
-  const det = $("mapa-detalhe");
-  if (!b) {
-    det.innerHTML = `<article class="item indisponivel"><div class="item-nome">${esc(nome)}</div><div class="item-sub">Sem registros de coleta para este bairro.</div></article>`;
-    return;
-  }
-  const r = riscos.find((x) => x.bairro_id === b.id);
-  const nivel = r?.nivel_risco ?? "indisponivel";
-  const modo = $("mapa-modo").value;
-  const extra = modo !== "risco" ? `<div>Ciclo ${esc(modo)}<b>${contagensCiclo[b.id] ?? 0}</b></div>` : "";
-  det.innerHTML = `
-    <article class="item ${esc(nivel)}">
-      <div class="item-topo">
-        <div><div class="item-nome">${esc(b.nome)}</div><div class="item-sub">${esc(nomeDistritoDoBairro(b.id))}</div></div>
-        <span class="selo ${esc(nivel)}">${esc(NIVEL_LABEL[nivel])}</span>
-      </div>
-      <div class="numeros">
-        ${extra}
-        <div>Ciclo atual<b>${r ? r.contagem_atual : "—"}</b></div>
-        <div>Média<b>${r ? formatarNumero(r.media_historica) : "—"}</b></div>
-        <div>Razão<b>${r && r.razao !== null ? formatarNumero(r.razao, 2) + "×" : "—"}</b></div>
-      </div>
-    </article>`;
-}
-
-$("mapa-modo").addEventListener("change", () => desenharMapa().catch((e) => mostrarStatus(`Erro no mapa. ${e.message}`, true)));
-document.querySelector('nav [data-aba="mapa"]').addEventListener("click", () =>
-  desenharMapa().catch((e) => mostrarStatus(`Erro ao carregar o mapa. ${e.message}`, true)),
-);
-
-/* ---------- indicadores ---------- */
-function fmtData(iso) {
-  return new Date(iso + "T00:00").toLocaleDateString("pt-BR");
-}
-
-async function totalBairrosRecife() {
-  if (totalBairrosCache !== null) return totalBairrosCache;
-  const json = await buscarJson("/bairros.geojson");
-  totalBairrosCache = json.features.length;
-  return totalBairrosCache;
-}
-
-// interpola entre um tom claro e o verde-escuro da marca (--mata) -- ramp de UM
-// hue só (magnitude), deliberadamente distinto dos tons de risco (vermelho/laranja/
-// verde) usados no mapa e na aba Bairros, pra não passar a impressão errada de que
-// estas barras também representam nível de risco.
-function corSequencial(t) {
-  const claro = [223, 234, 227]; // #dfeae3
-  const escuro = [31, 61, 54]; // --mata #1f3d36
-  const rgb = claro.map((c, i) => Math.round(c + (escuro[i] - c) * t));
-  return `rgb(${rgb.join(",")})`;
-}
-
-function desenharBarrasH(containerId, linhas) {
-  const el = $(containerId);
-  if (!linhas.length) {
-    el.innerHTML = '<p class="sem-dado-mini">Sem dado ainda.</p>';
-    return;
-  }
-  const max = Math.max(...linhas.map((l) => l.total), 1);
-  el.innerHTML = linhas
-    .map((l) => {
-      const t = l.total / max;
-      return `
-        <div class="barra-h-linha">
-          <span class="barra-h-rotulo" title="${esc(l.nome)}">${esc(l.nome)}</span>
-          <span class="barra-h-trilho"><span class="barra-h-preenchido" style="width:${(t * 100).toFixed(1)}%; background:${corSequencial(0.22 + t * 0.78)}"></span></span>
-          <span class="barra-h-valor">${l.total.toLocaleString("pt-BR")}</span>
-        </div>`;
-    })
-    .join("");
-}
-
-async function desenharKpisIndicadores() {
-  const total = await totalBairrosRecife().catch(() => null);
-  const cobertura = total ? Math.round((riscos.length / total) * 100) : null;
-  const distritosComRisco = new Set(
-    riscos.filter((r) => r.nivel_risco !== "indisponivel").map((r) => bairrosPorId[r.bairro_id]?.distrito_id),
-  ).size;
-  const totalDistritos = distritosLista.length || 8;
-  const alto = riscos.filter((r) => r.nivel_risco === "alto").length;
-
-  const tiles = [
-    [riscos.length, "bairros monitorados", false],
-    [cobertura !== null ? `${cobertura}%` : "—", "cobertura do Recife", false],
-    [`${distritosComRisco}/${totalDistritos}`, "distritos com risco calculável", false],
-    [alto, "bairros em risco alto agora", alto > 0],
-  ];
-  $("indicadores-kpis").innerHTML = tiles
-    .map(([v, l, acento]) => `<div class="kpi-tile${acento ? " acento" : ""}"><b>${v}</b><span>${esc(l)}</span></div>`)
-    .join("");
-}
-
-function popularSelectDistritoIndicadores() {
-  if ($("indicadores-distrito").options.length) return;
-  preencher($("indicadores-distrito"), distritosLista, (d) => d.id, (d) => d.nome);
-}
-
-async function desenharTendencia() {
-  popularSelectDistritoIndicadores();
-  if (!$("indicadores-distrito").options.length) return;
-  const distritoId = $("indicadores-distrito").value;
-  const nomeDistrito = distritosPorId[distritoId] ?? `Distrito ${distritoId}`;
-  const pontos = await buscarJson(`/dashboard/serie-historica?distrito_id=${distritoId}`);
-  const svg = $("grafico-tendencia");
-
-  if (pontos.length < 2) {
-    svg.innerHTML = "";
-    $("indicadores-tendencia-legenda").textContent = pontos.length
-      ? `${nomeDistrito} só tem 1 ciclo de dado até agora -- sem histórico suficiente pra tendência.`
-      : `${nomeDistrito} ainda não tem coleta registrada.`;
-    return;
-  }
-
-  $("indicadores-tendencia-legenda").textContent =
-    `${nomeDistrito} -- ${pontos.length} ciclos, de ${fmtData(pontos[0].data_inicio)} a ${fmtData(pontos[pontos.length - 1].data_inicio)}.`;
-
-  const W = 600, H = 160, PAD_X = 8, PAD_Y = 14;
-  const valores = pontos.map((p) => p.total);
-  const min = Math.min(...valores), max = Math.max(...valores);
-  const escalaX = (i) => PAD_X + (i * (W - 2 * PAD_X)) / (pontos.length - 1);
-  const escalaY = (v) => H - PAD_Y - ((v - min) / (max - min || 1)) * (H - 2 * PAD_Y);
-  const coords = pontos.map((p, i) => [escalaX(i), escalaY(p.total)]);
-
-  const linha = coords.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
-  const area = `${linha} L${coords[coords.length - 1][0].toFixed(1)},${H - PAD_Y} L${coords[0][0].toFixed(1)},${H - PAD_Y} Z`;
-
-  svg.innerHTML = `
-    <path class="tendencia-area" d="${area}"></path>
-    <path class="tendencia-linha" d="${linha}"></path>
-    <line class="tendencia-guia" id="tendencia-guia" x1="0" y1="0" x2="0" y2="${H}"></line>
-    ${coords.map(([x, y], i) => `<circle class="tendencia-ponto" data-i="${i}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4"></circle>`).join("")}
-  `;
-
-  const tooltip = $("tendencia-tooltip");
-  const guia = $("tendencia-guia");
-
-  function mostrarPonto(i) {
-    const p = pontos[i];
-    const [x, y] = coords[i];
-    guia.setAttribute("x1", x);
-    guia.setAttribute("x2", x);
-    guia.style.opacity = 1;
-    svg.querySelectorAll(".tendencia-ponto").forEach((c) => c.classList.toggle("hover", Number(c.dataset.i) === i));
-    tooltip.style.opacity = 1;
-    tooltip.style.left = `${(x / W) * 100}%`;
-    tooltip.style.top = `${(y / H) * 100}%`;
-    tooltip.textContent = `Ciclo ${p.ciclo_numero} · ${fmtData(p.data_inicio)}: ${p.total.toLocaleString("pt-BR")} ovos`;
-  }
-  function esconderPonto() {
-    guia.style.opacity = 0;
-    svg.querySelectorAll(".tendencia-ponto").forEach((c) => c.classList.remove("hover"));
-    tooltip.style.opacity = 0;
-  }
-
-  svg.onpointermove = (ev) => {
-    const rect = svg.getBoundingClientRect();
-    const xRel = ((ev.clientX - rect.left) / rect.width) * W;
-    let melhor = 0, menorDist = Infinity;
-    coords.forEach(([x], i) => {
-      const d = Math.abs(x - xRel);
-      if (d < menorDist) { menorDist = d; melhor = i; }
-    });
-    mostrarPonto(melhor);
-  };
-  svg.onpointerleave = esconderPonto;
-}
-
-function desenharDistribuicaoRisco() {
-  const contagens = { alto: 0, medio: 0, baixo: 0, indisponivel: 0 };
-  riscos.forEach((r) => { contagens[r.nivel_risco] = (contagens[r.nivel_risco] ?? 0) + 1; });
-  const total = riscos.length || 1;
-  const ordem = ["alto", "medio", "baixo", "indisponivel"];
-
-  $("indicadores-risco-empilhado").innerHTML = ordem
-    .map((k) => `<div class="seg-${k}" style="width:${((contagens[k] / total) * 100).toFixed(2)}%" title="${NIVEL_LABEL[k]}: ${contagens[k]}"></div>`)
-    .join("");
-
-  $("indicadores-risco-legenda").innerHTML = ordem
-    .map((k) => {
-      const swatch = k === "indisponivel" ? '<i class="hachura"></i>' : `<i style="background:var(--${k})"></i>`;
-      return `<span>${swatch}${NIVEL_LABEL[k]}: ${contagens[k]}</span>`;
-    })
-    .join("");
-}
-
-async function desenharComparacaoEDistritosERanking() {
-  const ultimo = ciclosGlobal.length ? Math.max(...ciclosGlobal.map((c) => c.numero)) : null;
-  if (ultimo === null) {
-    desenharBarrasH("indicadores-distritos", []);
-    desenharBarrasH("indicadores-ranking", []);
-    return;
-  }
-  const lista = await buscarJson(`/dashboard/contagem-por-bairro?ciclo_numero=${ultimo}`);
-
-  const porDistrito = {};
-  lista.forEach(({ bairro_id, contagem }) => {
-    const distritoId = bairrosPorId[bairro_id]?.distrito_id;
-    if (distritoId == null) return;
-    porDistrito[distritoId] = (porDistrito[distritoId] ?? 0) + contagem;
-  });
-  const comparacao = Object.entries(porDistrito)
-    .map(([id, total]) => ({ nome: distritosPorId[id] ?? `Distrito ${id}`, total }))
-    .sort((a, b) => b.total - a.total);
-  desenharBarrasH("indicadores-distritos", comparacao);
-
-  const ranking = lista
-    .map(({ bairro_id, contagem }) => ({ nome: bairrosPorId[bairro_id]?.nome ?? `#${bairro_id}`, total: contagem }))
-    .sort((a, b) => b.total - a.total)
-    .slice(0, 10);
-  desenharBarrasH("indicadores-ranking", ranking);
-}
-
-async function desenharAlertasPorStatus() {
-  const todos = await buscarJson("/dashboard/central-de-alertas?incluir_resolvidos=true");
-  if (!todos.length) {
-    desenharBarrasH("indicadores-alertas-status", []);
-    return;
-  }
-  const contagens = {};
-  todos.forEach((a) => { contagens[a.status] = (contagens[a.status] ?? 0) + 1; });
-  desenharBarrasH(
-    "indicadores-alertas-status",
-    STATUS_ALERTA.map(([v, r]) => ({ nome: r, total: contagens[v] ?? 0 })),
-  );
-}
-
-async function carregarIndicadores() {
-  indicadoresCarregados = true;
-  await desenharKpisIndicadores();
-  await Promise.all([
-    desenharTendencia(),
-    desenharDistribuicaoRisco(),
-    desenharComparacaoEDistritosERanking(),
-    desenharAlertasPorStatus(),
-  ]);
-}
-
-document.querySelector('nav [data-aba="indicadores"]').addEventListener("click", () =>
-  carregarIndicadores().catch((e) => mostrarStatus(`Erro ao carregar indicadores. ${e.message}`, true)),
-);
-$("indicadores-distrito").addEventListener("change", () =>
-  desenharTendencia().catch((e) => mostrarStatus(`Erro na tendência. ${e.message}`, true)),
-);
-
-/* ---------- geral ---------- */
-async function atualizarTudo() {
-  await carregarRisco();
-  const alertas = await carregarAlertas();
-  atualizarKpis(alertas);
-  if (geo) desenharMapa().catch(() => {});
-  if (indicadoresCarregados) carregarIndicadores().catch(() => {});
-}
-
-$("btn-recalcular").addEventListener("click", async () => {
-  const botao = $("btn-recalcular");
-  botao.disabled = true;
-  botao.classList.add("girando");
-  try {
-    const resultado = await buscarJson("/previsao/recalcular", { method: "POST" });
-    await atualizarTudo();
-    mostrarStatus(`Risco recalculado para ${resultado.bairros_recalculados} bairro(s).`);
-  } catch (err) {
-    mostrarStatus(`Erro ao recalcular. ${err.message}`, true);
-  } finally {
-    botao.disabled = false;
-    botao.classList.remove("girando");
-  }
-});
-
-$("filtro-distrito").addEventListener("change", async () => atualizarKpis(await carregarAlertas()));
-
-/* ---------- coleta ---------- */
-$("coleta-bairro").addEventListener("change", armadilhasDoBairro);
-$("menos").addEventListener("click", () => { const i = $("coleta-contagem"); i.value = Math.max(0, Number(i.value) - 1); });
-$("mais").addEventListener("click", () => { const i = $("coleta-contagem"); i.value = Number(i.value) + 1; });
-
-$("form-coleta").addEventListener("submit", async (ev) => {
-  ev.preventDefault();
-  const registro = {
-    armadilha_codigo: $("coleta-armadilha").value,
-    ciclo_numero: Number($("coleta-ciclo").value),
-    contagem_ovos: Number($("coleta-contagem").value),
-  };
-  const botao = $("btn-registrar");
-  botao.disabled = true;
-  try {
-    await buscarJson("/coleta/registros", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(registro),
-    });
-    mostrarStatus(`Coleta salva: ${registro.contagem_ovos} ovos. Toque em ↻ para atualizar o risco.`);
-    $("coleta-contagem").value = 0;
-  } catch (err) {
-    mostrarStatus(`Não foi possível salvar a coleta. ${err.message}`, true);
-  } finally {
-    botao.disabled = false;
-  }
-});
-
-(async function iniciar() {
-  try {
-    await carregarReferencias();
-    await atualizarTudo();
-  } catch (err) {
-    mostrarStatus(`Erro ao carregar dados. ${err.message}`, true);
-  }
-})();
-</script>
+<script src="/app.js" defer></script>
 </body>
 </html>
