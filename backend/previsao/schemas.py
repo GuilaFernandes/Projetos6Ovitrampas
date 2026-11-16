@@ -13,6 +13,7 @@ class RiscoBairroOut(ORMSchema):
     ciclos_considerados: int
     razao: float | None
     nivel_risco: NivelRisco
+    prob_alto: float | None = None
     calculado_em: datetime
 
 

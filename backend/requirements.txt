@@ -16,3 +16,7 @@ httpx>=0.27
 # verificacao em duas etapas: segredo TOTP cifrado (Fernet), QR code, backup cifrado
 cryptography>=42
 segno>=1.6
+
+# machine learning (segunda opiniao de risco): Random Forest treinado em memoria a partir do resumo de casos
+numpy>=1.26
+scikit-learn>=1.4

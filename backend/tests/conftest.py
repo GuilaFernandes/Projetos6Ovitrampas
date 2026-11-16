@@ -5,6 +5,7 @@ import os
 # ANTES de qualquer import do app: os testes nunca podem encostar no banco real, e o
 # Argon2 precisa ser barato aqui (em produção os parâmetros são os fortes de seguranca/config.py).
 os.environ["OVITRAMPAS_DB_URL"] = "sqlite://"
+os.environ["OVITRAMPAS_DB_SINTETICO_URL"] = "sqlite://"  # a base sintética dos testes também é só memória
 os.environ["OVITRAMPAS_ARGON2_TIME"] = "1"
 os.environ["OVITRAMPAS_ARGON2_MEM_KIB"] = "1024"
 os.environ["OVITRAMPAS_ARGON2_PARALELISMO"] = "1"

@@ -1,19 +1,19 @@
-"""Núcleo do "Modelo Preditivo Semanal".
+﻿"""Núcleo do "Modelo Preditivo Semanal".
 
-Importante (leia antes de mexer): isto NÃO é um modelo de machine learning treinado.
-É uma regra estatística explicável -- razão entre a contagem do ciclo atual e a média
-dos últimos N ciclos do mesmo bairro. A escolha é deliberada pro MVP de 1 mês:
+O NÍVEL de risco de cada bairro (baixo / médio / alto) vem de um modelo de machine learning:
+um Random Forest treinado com a base de ovos do próprio sistema (ver ml/risco_rf.py). Ele
+prevê como o bairro deve ficar no PRÓXIMO ciclo olhando o histórico até agora, e a "chance de
+risco alto" que ele calcula é guardada junto (RiscoBairro.prob_alto).
 
-  1. Ainda não existe dataset histórico real (ver README) -- treinar qualquer coisa
-     agora seria ilusão de progresso.
-  2. Mesmo com dado real, um ano inteiro de coleta são só 24 ciclos por bairro --
-     pouco pra um modelo estatístico/ML de série temporal robusto.
-  3. Uma regra explicável é o que dá pra um supervisor de distrito confiar e agir
-     sem precisar entender a matemática por trás.
+Já a contagem atual, a média histórica e a razão (contagem ÷ média) continuam sendo calculadas
+aqui, mas só como INFORMAÇÃO pra quem lê a tela: elas não decidem mais o nível nem os alertas.
+A mesma conta (`avaliar_risco`) também define o "gabarito" que o modelo aprende a prever e
+reconstrói, no histórico do bairro, como cada ciclo realmente ficou.
 
-Cruzar com dado climático e um modelo preditivo "de verdade" ficam documentados
-como próximo passo (ver README), não implementados aqui.
+Nunca inventa risco sem base: bairro com poucos ciclos, ou base pequena demais pra treinar,
+fica "indisponível".
 """
+from datetime import timedelta
 from statistics import mean
 
 from sqlalchemy import func
@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from coleta import models as coleta_models
 from coleta import service as coleta_service
+from ml import risco_rf
 from previsao import models as previsao_models
 from previsao.models import NivelRisco, StatusAlerta
 from shared.config import (
@@ -75,16 +76,28 @@ def historico_risco(totais_por_ciclo: list[int]) -> list[dict]:
     return saida
 
 
+_OBTER = object()  # "busque o modelo no banco" (diferente de None, que é "não há modelo")
+
+
 def calcular_risco_bairro(
-    db: Session, bairro: coleta_models.Bairro, ciclo_atual: coleta_models.Ciclo
+    db: Session, bairro: coleta_models.Bairro, ciclo_atual: coleta_models.Ciclo, modelo=_OBTER
 ) -> previsao_models.RiscoBairro:
     contagem_atual = coleta_service.contagem_por_bairro_e_ciclo(db, bairro.id, ciclo_atual.id)
     anteriores = coleta_service.ciclos_anteriores_com_coleta(db, bairro.id, ciclo_atual, JANELA_HISTORICO_CICLOS)
+    totais_anteriores = [coleta_service.contagem_por_bairro_e_ciclo(db, bairro.id, c.id) for c in anteriores]
 
-    media_historica, razao, nivel = avaliar_risco(
-        contagem_atual,
-        [coleta_service.contagem_por_bairro_e_ciclo(db, bairro.id, c.id) for c in anteriores],
-    )
+    # informação pra tela (não decide o nível): contagem ÷ média dos ciclos anteriores
+    media_historica, razao, _ = avaliar_risco(contagem_atual, totais_anteriores)
+
+    nivel, prob_alto = NivelRisco.INDISPONIVEL, None
+    if media_historica is not None:  # histórico mínimo atendido
+        if modelo is _OBTER:
+            modelo = risco_rf.obter_modelo(coleta_service.series_de_totais_por_bairro(db))
+        if modelo is not None:
+            cronologico = list(reversed(totais_anteriores)) + [contagem_atual]
+            mes_do_proximo = (ciclo_atual.data_fim + timedelta(days=1)).month
+            nome, prob_alto = modelo.prever(cronologico, mes_do_proximo)
+            nivel = NivelRisco(nome)
 
     registro = previsao_models.RiscoBairro(
         bairro_id=bairro.id,
@@ -94,6 +107,7 @@ def calcular_risco_bairro(
         ciclos_considerados=len(anteriores),
         razao=razao,
         nivel_risco=nivel,
+        prob_alto=prob_alto,
     )
     db.add(registro)
     db.flush()
@@ -102,7 +116,6 @@ def calcular_risco_bairro(
         _abrir_alerta_se_inexistente(db, bairro, registro)
 
     return registro
-
 
 def _abrir_alerta_se_inexistente(
     db: Session, bairro: coleta_models.Bairro, risco: previsao_models.RiscoBairro
@@ -146,10 +159,11 @@ def recalcular_todos_os_bairros(db: Session) -> list[previsao_models.RiscoBairro
     if ciclo_global is None:
         return []
 
+    modelo = risco_rf.obter_modelo(coleta_service.series_de_totais_por_bairro(db))  # treina 1x e serve a todos
     resultados = []
     for bairro in coleta_service.listar_bairros(db):
         ciclo = coleta_service.ultimo_ciclo_com_coleta(db, bairro.id) or ciclo_global
-        resultados.append(calcular_risco_bairro(db, bairro, ciclo))
+        resultados.append(calcular_risco_bairro(db, bairro, ciclo, modelo))
     db.commit()
     for r in resultados:
         db.refresh(r)
@@ -194,3 +208,4 @@ def marcar_status_alerta(
     db.commit()
     db.refresh(alerta)
     return alerta
+

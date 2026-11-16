@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -38,6 +39,10 @@ class MfaConcluidaOut(BaseModel):
 
 class MfaCodigosOut(BaseModel):
     codigos_recuperacao: list[str]
+
+
+class BaseIn(_Entrada):
+    base: Literal["real", "sintetica"]
 
 
 class TrocarSenhaIn(_Entrada):
@@ -81,6 +86,8 @@ class MeOut(BaseModel):
     distrito_id: int | None
     troca_senha_obrigatoria: bool
     mfa_ativo: bool
+    base_ativa: str = "real"
+    bases_disponiveis: list[str] = ["real"]
     permissoes: list[str]
     csrf_token: str
 

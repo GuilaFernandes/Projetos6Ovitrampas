@@ -36,58 +36,47 @@ têm histórico em todos os 27 ciclos; os demais só foram coletados por complet
 maioria aparece como "Indisponível" no risco: é a regra funcionando (sem 3 ciclos de base, não há risco confiável),
 e a cobertura melhora a cada análise nova importada.
 
-## 2. Como o risco é calculado
+## 2. Como o risco é calculado (machine learning)
 
-Para cada bairro, no seu ciclo mais recente com coleta:
+O nível de risco (baixo, médio, alto) e os alertas vêm de um **Random Forest** treinado com a base de ovos do
+próprio sistema. Para cada bairro ele olha só o passado e prevê como o **próximo ciclo** deve ficar:
 
-```
-razão = ovos no ciclo atual ÷ média dos (até 6) ciclos anteriores do mesmo bairro
-razão > 1,5  → risco alto (abre alerta)
-razão > 1,0  → risco médio
-caso contrário → risco baixo
-menos de 3 ciclos anteriores → "indisponível" (o sistema não inventa risco sem base)
-```
+- **Entradas:** totais dos 3 últimos ciclos, tendência (subindo ou descendo), quanto o último ciclo está acima
+  da média do bairro, média dos 6 últimos ciclos e o mês do ano.
+- **O que significa "alto":** mais de 1,5 vez a média dos 6 ciclos anteriores do bairro (médio: mais de 1,0 vez).
+  Esses limiares definem o "gabarito" que o modelo aprende a prever.
+- **Saída:** o nível previsto e a "chance de risco alto" (fração das 300 árvores que votaram em alto).
+- **Nunca inventa risco sem base:** bairro com menos de 3 ciclos de histórico fica "indisponível".
+- **Treino e validação:** treina em memória, rápido e sempre com o mesmo resultado. A validação é **temporal**
+  (walk-forward): em cada um dos últimos ciclos treina só com os anteriores e prevê aquele, sem olhar o futuro.
 
-Uma só função (`previsao/service.py::avaliar_risco`) faz esse cálculo, e é a mesma usada para reconstruir o risco de
-cada ciclo no histórico do bairro. Se um bairro não foi monitorado na análise mais nova, ele continua com a sua
-última avaliação possível e o cartão avisa que o dado é de um ciclo anterior (em vez de tratá-lo como "0 ovos").
+Contagem, média e razão continuam na tela como informação; o histórico do bairro mostra "como cada ciclo ficou".
 
-## 3. Machine learning: o que está no sistema e o que foi estudado à parte
+**Limite dos dados reais (medido e mostrado na tela):** só 6 dos 53 bairros (Santo Amaro, Recife, Cabanga,
+Santo Antônio, Coelhos e Paissandu) têm histórico nos 27 ciclos, ou seja, cerca de 144 exemplos. Nessa base o
+modelo prevê só um pouco acima do acaso: AUC ≈ 0,65, acerto de ~24% nos 3 níveis e ~20% dos avisos de "alto" se
+confirmam; ele avisa ~60% dos riscos altos reais. Os outros 47 bairros aparecem como "Indisponível". É um
+resultado honesto de uma base pequena: cada análise nova importada melhora o modelo.
 
-**É importante separar duas coisas.**
+## 3. Machine learning: o que foi feito
 
-### 3.1 No aplicativo hoje: regra estatística, não ML treinado
+### 3.1 Dentro do aplicativo
+É o modelo da seção 2: Random Forest com a base de ovos do sistema, que decide o nível de risco e os alertas.
+A tela **Índices → "Modelo de risco (machine learning)"** mostra de quantos exemplos ele aprendeu, a qualidade
+medida com validação temporal, os avisos sobre poucos dados e quais variáveis mais pesam na decisão.
 
-O risco mostrado no painel é uma **regra estatística explicável** (a razão acima). Foi uma decisão consciente:
-com ~24 ciclos por bairro por ano, um modelo treinado teria pouca base, e a regra é auditável — o gestor consegue
-entender *por que* um bairro está em risco alto. Ela também é o ponto de comparação ("baseline") do ML.
+### 3.2 Por que Random Forest, e os cuidados
+- Várias árvores de decisão votando: lida bem com poucas variáveis correlacionadas e dá a "chance" pela votação.
+- **Sem vazamento de dados:** as entradas só usam ciclos anteriores ao que se quer prever (há teste automático).
+- **Validação por tempo, nunca aleatória:** misturar passado e futuro inflaria a nota.
+- **Árvores rasas e folhas grandes:** numa base pequena, árvores profundas decoram o ruído.
+- **Sem arquivo de modelo (pickle):** abrir um pickle adulterado executa código; treinar a partir dos dados evita isso.
+- **Honestidade:** as métricas ruins aparecem na tela com avisos; os parâmetros foram escolhidos olhando a própria
+  validação, então a nota é um pouco otimista.
 
-### 3.2 No projeto de ML (`ovitrampas-ml`): o que foi feito
-
-O trabalho de aprendizado de máquina (disciplina de ML, AV1/AV2) usou **dados de casos de arboviroses**
-(dengue, chikungunya e zika, 2019–2024: 68.154 notificações → 12.384 linhas de bairro × ciclo, 86 bairros):
-
-- **Problema:** classificar, para cada bairro e ciclo de 15 dias, o risco (baixo/médio/alto) **usando só o passado**.
-- **Cuidados contra vazamento de dados:** divisão **por tempo** (treino 2019–2023, teste 2024), média histórica
-  calculada só com o treino, variáveis somente de ciclos anteriores.
-- **Variáveis (10):** casos dos 2 ciclos anteriores, média móvel de 3, tendência, histórico relativo à média do
-  bairro, perfil do bairro, total da cidade no ciclo anterior, ciclo e mês.
-- **Modelos comparados:** dois baselines ("sempre risco baixo" e "repete o ciclo anterior"), Regressão Logística,
-  Random Forest, Gradient Boosting, Perceptron e MLP (rede neural). Hiperparâmetros escolhidos com **validação
-  temporal** (2022 e 2023), sem olhar o teste.
-- **Métricas:** F1 macro (as três classes com o mesmo peso), recall e precisão do risco alto, AUC. A acurácia sozinha
-  engana: "sempre risco baixo" acerta 82% e não alerta ninguém.
-- **Resultado:** o modelo final foi um **Random Forest** (300 árvores) com alerta por cota (os X% bairros mais
-  prováveis). Teve a melhor consistência entre 2022–2024 (F1 macro médio 0,451 contra 0,445 da regra de
-  persistência) e ordena melhor os bairros (**AUC 0,80 contra 0,72**). A MLP teve o maior recall do risco alto
-  (0,547), mas nota geral menor.
-- **Limites, ditos com franqueza:** o ganho sobre a regra simples é modesto; o risco "médio" é difícil de prever;
-  cerca de **48% dos casos de risco alto são surtos súbitos** sem sinal no histórico recente, que nenhum modelo
-  previu.
-
-**Conexão com a plataforma:** o modelo treinado (`modelo_risco_final.joblib`) **ainda não está integrado** ao app.
-A integração está prevista como próximo passo: usar o Random Forest como segunda opinião ao lado da regra e cruzar
-ovos de ovitrampa com casos notificados (o histórico por bairro já foi desenhado para receber essa camada).
+### 3.3 Trabalho anterior (outro repositório)
+Antes, no projeto de ML da disciplina, um estudo semelhante usou casos notificados de arboviroses (Random Forest
+final, AUC ≈ 0,80). Aquela base não faz parte deste sistema; o modelo daqui usa só os dados de ovitrampas.
 
 ## 4. Segurança da informação
 
@@ -119,7 +108,8 @@ intrusão profissional e as decisões institucionais da LGPD (encarregado, base 
  FastAPI (Python)  ── middlewares: limite de corpo, cabeçalhos/CSP
    ├─ seguranca/  login, MFA, sessões, RBAC, auditoria, usuários
    ├─ coleta/     distritos, bairros, armadilhas, ciclos, coletas, importação
-   ├─ previsao/   cálculo de risco e alertas (+ agendador semanal APScheduler)
+   ├─ ml/         Random Forest de risco (treino e validação temporal)
+   ├─ previsao/   nível de risco e alertas (+ agendador semanal APScheduler)
    └─ dashboard/  consultas agregadas para as telas (risco, mapa, séries, indicadores)
             │  SQLAlchemy
             ▼
@@ -135,5 +125,5 @@ intrusão profissional e as decisões institucionais da LGPD (encarregado, base 
   mudança estrutural.
 - **Fluxo de uma análise nova:** planilha → validação → simulação → confirmação → gravação (tudo ou nada) →
   recálculo do risco → alertas → telas do gestor. Cada passo sensível gera um registro de auditoria.
-- **Para crescer:** trocar SQLite por PostgreSQL (`OVITRAMPAS_DB_URL`), mover limites de taxa para Redis, integrar o
-  modelo de ML e as notificações de casos como segunda fonte.
+- **Para crescer:** trocar SQLite por PostgreSQL (`OVITRAMPAS_DB_URL`), mover limites de taxa para Redis, cruzar
+  com outras fontes (casos notificados, clima) quando houver dados.

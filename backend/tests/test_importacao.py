@@ -11,7 +11,7 @@ from previsao import models as previsao_models
 from seguranca import config
 from seguranca.models import Auditoria
 from tests.conftest import criar_bairro, criar_ciclo, registrar_contagem
-from tests.helpers import entrar_como
+from tests.helpers import ModeloFalso, entrar_como
 
 CAB = "ID,Data início ciclo,Data fim ciclo,Quantidade manual,Distrito,Bairro\n"
 
@@ -342,8 +342,10 @@ def test_auditoria_da_importacao_guarda_hash_e_contagens_nunca_o_conteudo(client
 
 
 # ======================================================================== ponta a ponta
-def test_nova_analise_importada_vira_o_ciclo_atual_e_dispara_alerta(cliente, sessao_db, base):
-    """O caminho completo: importar um ciclo novo com pico -> recalcular -> alerta de risco alto."""
+def test_nova_analise_importada_vira_o_ciclo_atual_e_dispara_alerta(cliente, sessao_db, base, monkeypatch):
+    """O caminho completo: importar um ciclo novo com pico -> recalcular -> alerta de risco alto
+    (o modelo de ML é trocado por um de mentira: aqui só se testa o encadeamento)."""
+    monkeypatch.setattr("previsao.service.risco_rf.obter_modelo", lambda series: ModeloFalso("alto"))
     _, h = entrar_como(cliente, sessao_db, "admin")
     assert sessao_db.query(previsao_models.Alerta).count() == 0
     # histórico do CENTRO: 10, 10, 10. O ciclo novo vem com 100 (10x a média).
@@ -353,9 +355,10 @@ def test_nova_analise_importada_vira_o_ciclo_atual_e_dispara_alerta(cliente, ses
     assert len(alertas) == 1 and alertas[0]["contagem_atual"] == 100 and alertas[0]["razao"] == 10.0
 
 
-def test_analise_parcial_nao_rebaixa_bairros_que_nao_foram_monitorados_no_ciclo_novo(cliente, sessao_db, base):
+def test_analise_parcial_nao_rebaixa_bairros_que_nao_foram_monitorados_no_ciclo_novo(cliente, sessao_db, base, monkeypatch):
     """Regressão: depois de importar um ciclo que cobre só UM bairro, os outros eram avaliados
     contra 0 ovos e viravam 'risco baixo' (falso). Cada bairro vale no seu último ciclo com coleta."""
+    monkeypatch.setattr("previsao.service.risco_rf.obter_modelo", lambda series: ModeloFalso("alto"))
     norte_bairro, arm_norte = criar_bairro(sessao_db, "NORTE")
     arm_norte2 = coleta_models.Armadilha(codigo="NORTE-ARM2", bairro_id=norte_bairro.id)
     sessao_db.add(arm_norte2)

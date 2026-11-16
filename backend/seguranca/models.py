@@ -1,4 +1,4 @@
-"""Tabelas de segurança. São ADICIONADAS ao mesmo banco de sempre (`create_all` só cria o
+﻿"""Tabelas de segurança. São ADICIONADAS ao mesmo banco de sempre (`create_all` só cria o
 que falta) -- nada nas tabelas de coleta/previsão foi alterado."""
 from datetime import datetime, timezone
 
@@ -78,6 +78,8 @@ class Sessao(Base):
     revogada = Column(Boolean, nullable=False, default=False)
     # Falso = só a senha foi conferida (pré-sessão, vida curta): falta a 2ª etapa.
     mfa_ok = Column(Boolean, nullable=False, default=False)
+    # Base de dados que esta sessão enxerga: "real" (padrão) ou "sintetica" (só admin alterna).
+    base = Column(String(12), nullable=False, default="real")
 
     usuario = relationship("Usuario")
 
@@ -98,3 +100,4 @@ class Auditoria(Base):
     detalhe = Column(Text, nullable=True)  # JSON curto
     ip = Column(String(45), nullable=True)
     sucesso = Column(Boolean, nullable=False, default=True)
+

@@ -169,19 +169,27 @@ def registrar_auditoria(
 ) -> None:
     """Grava e COMMITA na hora (a trilha não pode depender do resto da transação).
     Chame depois de terminar o trabalho principal da requisição."""
-    db.add(
-        Auditoria(
-            usuario_id=usuario.id if usuario else None,
-            username=_limpar_texto(usuario.username if usuario else username, 40),
-            acao=acao,
-            entidade=entidade,
-            entidade_id=_limpar_texto(entidade_id, 40),
-            detalhe=_limpar_detalhe(detalhe),
-            ip=_limpar_texto(ip, 45),
-            sucesso=sucesso,
-        )
+    from shared.database import SessionLocal
+
+    linha = Auditoria(
+        usuario_id=usuario.id if usuario else None,
+        username=_limpar_texto(usuario.username if usuario else username, 40),
+        acao=acao,
+        entidade=entidade,
+        entidade_id=_limpar_texto(entidade_id, 40),
+        detalhe=_limpar_detalhe(detalhe),
+        ip=_limpar_texto(ip, 45),
+        sucesso=sucesso,
     )
-    db.commit()
+    db.commit()  # confirma o trabalho principal que a rota já fez nesta sessão
+    # A trilha vai SEMPRE pro banco real, mesmo quando a rota trabalhou na base sintética: assim
+    # tudo que alguém fez (inclusive lá) fica registrado num lugar só, que a base de teste não apaga.
+    auditoria_db = SessionLocal()
+    try:
+        auditoria_db.add(linha)
+        auditoria_db.commit()
+    finally:
+        auditoria_db.close()
 
 
 # --------------------------------------------------------------------------------------

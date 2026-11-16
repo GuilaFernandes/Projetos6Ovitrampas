@@ -149,6 +149,58 @@ tabela com os mesmos números. `GET /dashboard/historico-bairro?bairro_id=N`. O 
 ciclo é reconstruído pela **mesma função** do cálculo oficial (`previsao.service.avaliar_risco`),
 então o gráfico nunca diverge do que o modelo diz (há teste cobrindo isso).
 
+## Machine learning (modelo de risco)
+
+O nível de risco de cada bairro (baixo / médio / alto) e os alertas vêm de um **Random Forest** treinado com a
+**base de ovos do próprio sistema** (`ml/risco_rf.py`). Ele substituiu a regra estatística antiga na decisão.
+
+- **O que ele prevê:** como o bairro fica no **próximo ciclo**, olhando o histórico até agora. "Alto" = mais de
+  1,5× a média dos 6 ciclos anteriores; "médio" = mais de 1,0× (limiares em `shared/config.py`, os mesmos de sempre).
+- **Só o passado:** entradas = totais dos 3 últimos ciclos, tendência, quanto está acima da média dos 6 últimos e
+  o mês. Teste automático garante que o valor do ciclo previsto não entra nas entradas.
+- **Treino:** todos os pares (bairro, ciclo) com ao menos 3 ciclos de histórico, juntos; em memória (alguns
+  décimos de segundo) e retreinado sozinho quando entram dados novos. Sem arquivo de modelo (pickle).
+- **Avaliação honesta (validação temporal "walk-forward"):** para cada um dos últimos 12 ciclos treina só com os
+  anteriores e prevê aquele. A tela **Índices → Modelo de risco** mostra os números e os avisos.
+- **Chance de risco alto** (`risco_bairro.prob_alto`): fração das árvores que votaram "alto"; aparece nos cartões.
+- A contagem, a média e a razão continuam na tela como **informação**; não decidem mais o nível. O histórico do
+  bairro mostra "como cada ciclo ficou" (nível *observado*).
+
+**Limite importante (medido, não escondido):** só 6 dos 53 bairros têm histórico longo (27 ciclos), ou seja,
+~144 exemplos. Com tão pouco, o modelo prevê pouco acima do acaso (AUC ≈ 0,65; acerta ~24% dos 3 níveis; dos
+avisos de "alto", ~20% se confirmam). Os demais 47 bairros ficam **"indisponível"** até acumularem ciclos.
+Cada análise nova importada melhora o modelo. Hiperparâmetros (árvores rasas, folhas grandes) foram escolhidos
+olhando a própria validação, então a nota é um pouco otimista.
+
+## Base sintética e troca de base
+
+Para ter mais volume (testes, telas e treino do modelo) existe uma **base sintética**, separada da real:
+
+```bash
+cd backend
+python scripts/gerar_base_sintetica.py            # lê ovitrampas.db, grava ovitrampas_sintetico.db
+python scripts/gerar_base_sintetica.py --forcar   # recria; --semente N dá outra rodada (mesma semente = mesmo resultado)
+```
+
+- **O que faz:** copia o banco real e completa os ciclos que faltam dos bairros "curtos" (47 dos 53) seguindo o
+  padrão dos 6 bairros completos: nível por armadilha, sazonalidade por mês, o fator comum da cidade em cada
+  ciclo (o REAL de cada ciclo), ruído próprio com memória (AR(1)), dispersão entre armadilhas e fração coletada.
+  O ciclo real mais recente de cada bairro é mantido; o passado é gerado "para trás" a partir dele.
+- **O banco real não é alterado** (cópia pela API de backup do SQLite, aberta só para leitura). Linhas inventadas
+  ficam marcadas em `coletas_sinteticas`; `meta_base` guarda semente e parâmetros. Usuários, sessões e auditoria
+  **não** são copiados.
+- **Troca na tela:** só o **admin** vê o seletor "Base de dados" (faixa no topo, funciona no celular). Com a
+  sintética ativa a faixa fica laranja e avisa. A escolha vale só para aquela sessão e todo login começa na real.
+  Usuários, sessões e a **auditoria ficam sempre no banco real**, mesmo para ações feitas na sintética.
+- **Leia os números com cuidado:** dado sintético não é informação nova sobre o mundo, só repete a estrutura que
+  já existia em mais bairros. A nota do modelo nessa base mede o quanto ele reaprende o gerador, e não o quanto ele
+  prevê a realidade (a tela do modelo avisa isso). Mais linhas não tornam o modelo mais preditivo: o padrão copiado
+  tem pouca memória entre ciclos.
+- `OVITRAMPAS_DB_SINTETICO_URL` muda o caminho da base sintética.
+- **Pelo celular:** com o servidor aberto à rede (`python -m uvicorn main:app --host 0.0.0.0 --port 8000`) o
+  celular na mesma rede acessa `http://IP-DO-PC:8000`. É HTTP puro: use só em rede de confiança e, fora dela, com
+  HTTPS (`deploy/Caddyfile.exemplo`).
+
 ## Dashboard (frontend)
 
 `frontend/` é HTML + `app.css` + `app.js` (e `login.html`/`login.js`), sem build/framework/dev
@@ -197,20 +249,12 @@ SQLite em memória -- não toca o `ovitrampas.db` de dev.
 
 ## Decisões tomadas nesta sessão (e por quê)
 
-**"Modelo preditivo" = regra estatística explicável, não ML treinado.**
-Não existe ainda dataset histórico real, e mesmo quando existir, um ano de
-coleta são só ~24 ciclos por bairro -- pouco pra um modelo de série temporal de
-verdade. A regra: contagem do ciclo atual dividida pela média dos últimos
-`JANELA_HISTORICO_CICLOS` ciclos do mesmo bairro (`shared/config.py`).
-- razão > 1.5 -> risco **alto** (e dispara alerta)
-- razão > 1.0 -> risco **médio**
-- caso contrário -> risco **baixo**
-- menos de `MIN_CICLOS_HISTORICO` ciclos anteriores -> **indisponível** (nunca
-  inventa risco sem base -- é o mesmo cuidado que a skill do projeto pede pra
-  vazamento de dado/confiança inflada em modelos de verdade)
-Cruzar com clima e um modelo preditivo "de verdade" continuam como próximo
-passo, não implementados agora (é a mesma decisão que já estava no
-`resumo-projeto.md` original).
+**"Modelo preditivo" = Random Forest treinado com a base de ovos (antes era uma regra estatística).**
+A regra original (contagem ÷ média dos últimos `JANELA_HISTORICO_CICLOS` ciclos, limiares em
+`shared/config.py`) foi substituída por um modelo de ML (ver a seção "Machine learning"). Os mesmos limiares
+continuam definindo o que é "alto" e "médio" (o gabarito que o modelo aprende) e `MIN_CICLOS_HISTORICO` ciclos
+continua sendo o histórico mínimo (senão "indisponível": nunca inventa risco sem base). A regra antiga ficou só
+como informação na tela e como "nível observado" no histórico do bairro. Cruzar com clima segue como próximo passo.
 
 **Canal de alerta = só dentro do app (central de alertas no dashboard), sem
 WhatsApp/e-mail.** Decisão do Guila nesta sessão, dado o prazo de 1 mês: WhatsApp

@@ -57,3 +57,14 @@ def entrar_como(cliente, db, papel, username=None, distrito_id=None):
     usuario = criar_usuario(db, username, papel, distrito_id=distrito_id)
     token = login(cliente, username)
     return usuario, csrf(token)
+
+
+class ModeloFalso:
+    """Modelo de risco de mentira: sempre devolve o nível combinado. Deixa os testes de regra de
+    negócio (alerta, dedupe, ciclo de cada bairro) independentes do treino de verdade."""
+
+    def __init__(self, nivel="alto", prob_alto=0.9):
+        self.nivel, self.prob_alto = nivel, prob_alto
+
+    def prever(self, totais, mes):
+        return self.nivel, self.prob_alto

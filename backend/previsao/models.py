@@ -38,7 +38,8 @@ class RiscoBairro(Base):
     media_historica = Column(Float, nullable=True)  # None = histórico insuficiente (cold start)
     ciclos_considerados = Column(Integer, nullable=False)
     razao = Column(Float, nullable=True)  # contagem_atual / media_historica
-    nivel_risco = Column(String, nullable=False)
+    nivel_risco = Column(String, nullable=False)  # previsto pelo modelo de ML pro PRÓXIMO ciclo
+    prob_alto = Column(Float, nullable=True)  # chance (0–1) de risco alto segundo o modelo; None = indisponível
     calculado_em = Column(DateTime, server_default=func.now())
 
 

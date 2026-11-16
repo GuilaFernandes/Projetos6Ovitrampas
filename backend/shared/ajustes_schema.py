@@ -1,4 +1,4 @@
-"""Ajustes de schema para bancos que JÁ existiam.
+﻿"""Ajustes de schema para bancos que JÁ existiam.
 
 `Base.metadata.create_all` só cria o que falta (tabelas inteiras); não acrescenta índice nem
 restrição a tabela antiga. Como o projeto não usa uma ferramenta de migração (Alembic) nesta
@@ -28,6 +28,8 @@ COLUNAS_NOVAS = [
     ("usuarios", "mfa_segredo", "TEXT"),
     ("usuarios", "mfa_ultimo_passo", "INTEGER NOT NULL DEFAULT 0"),
     ("sessoes", "mfa_ok", "BOOLEAN NOT NULL DEFAULT 0"),
+    ("risco_bairro", "prob_alto", "FLOAT"),
+    ("sessoes", "base", "VARCHAR(12) NOT NULL DEFAULT 'real'"),
 ]
 
 
@@ -50,3 +52,4 @@ def aplicar_ajustes_de_schema(engine: Engine) -> None:
                 conexao.execute(text(sql))
         except DBAPIError as exc:
             log.warning("Não apliquei o ajuste '%s' (%s). Corrija os dados duplicados e reinicie.", descricao, exc.orig)
+

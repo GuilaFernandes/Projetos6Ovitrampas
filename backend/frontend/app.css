@@ -333,6 +333,15 @@
   .legenda i.l-referencia { width: 16px; height: 3px; background: repeating-linear-gradient(90deg, var(--tinta-3) 0 5px, transparent 5px 8px); vertical-align: 3px; }
   .legenda i.l-medio { width: 16px; height: 0; border-top: 2px dashed var(--medio); border-radius: 0; background: none; vertical-align: 3px; }
   .legenda i.l-alto { width: 16px; height: 0; border-top: 2px dashed var(--alto); border-radius: 0; background: none; vertical-align: 3px; }
+  .barra-base { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 14px; background: #e7efe3; color: var(--mata); font-size: .78rem; font-weight: 700; }
+  .barra-base.sintetica { background: #f5b942; color: #4a2f00; }
+  .barra-base-troca { display: flex; align-items: center; gap: 8px; }
+  .barra-base-troca span { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; opacity: .8; }
+  .barra-base-troca select { min-height: 34px; padding: 4px 8px; border-radius: 8px; font-size: .8rem; }
+  .subtitulo-painel { font-size: .86rem; margin: 14px 0 2px; }
+  .barra-h-rotulo.btn-link { text-align: left; text-decoration: none; padding: 0; font-weight: 600; }
+  #painel-ml .aviso-defasado { margin: 0 0 10px; }
+  #ml-importancias .barra-h-linha { grid-template-columns: minmax(120px, 220px) 1fr 44px; }
   .aviso-defasado { margin-top: 10px; font-size: .72rem; line-height: 1.35; color: #8f5f0b; background: var(--medio-bg); border-radius: 8px; padding: 5px 8px; }
   .btn-link { border: 0; background: none; padding: 4px 0 0; color: var(--mata-2); font: inherit; font-size: .76rem; font-weight: 700; cursor: pointer; text-decoration: underline; }
 
@@ -464,3 +473,4 @@
 
   /* botões de status sem permissão (perfil só de consulta) */
   .status-linha button:disabled { opacity: .5; cursor: not-allowed; }
+

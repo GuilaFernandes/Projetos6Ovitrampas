@@ -77,7 +77,31 @@ async function carregarSessao() {
   return true;
 }
 
+// Só administrador, e só se existir uma base sintética gerada. A faixa fica laranja (e avisa) enquanto ela estiver ativa.
+function aplicarBase() {
+  const trocavel = sessao.bases_disponiveis.length > 1;
+  const sintetica = sessao.base_ativa === "sintetica";
+  $("barra-base").hidden = !trocavel;
+  $("barra-base").classList.toggle("sintetica", sintetica);
+  $("base-ativa").value = sessao.base_ativa;
+  $("barra-base-texto").textContent = sintetica
+    ? "BASE SINTÉTICA: parte dos dados foi gerada para teste. Não use para decisões."
+    : "Base real.";
+}
+
+$("base-ativa").addEventListener("change", async (ev) => {
+  const nova = ev.target.value;
+  try {
+    await buscarJson("/auth/base", { method: "POST", headers: JSON_CABECALHO, body: JSON.stringify({ base: nova }) });
+    location.reload(); // tudo na tela (risco, mapa, gráficos) passa a vir da outra base
+  } catch (err) {
+    ev.target.value = sessao.base_ativa;
+    mostrarStatus(err.message, true);
+  }
+});
+
 function aplicarPermissoes() {
+  aplicarBase();
   $("usuario-chip").textContent = `${sessao.nome} · ${ROTULO_PAPEL[sessao.papel] ?? sessao.papel}`;
   $("btn-recalcular").hidden = !temPermissao("risco:recalcular");
   const podeRegistrar = temPermissao("coleta:registrar");
@@ -218,11 +242,12 @@ async function carregarAlertas() {
           <div class="item-nome">${esc(nomeBairro(a.bairro_id))}</div>
           <div class="item-sub">${esc(nomeDistritoDoBairro(a.bairro_id))} · ${new Date(a.criado_em).toLocaleDateString("pt-BR")}</div>
         </div>
-        <span class="selo alto">${formatarNumero(a.razao, 1)}× a média</span>
+        <span class="selo alto">Alto previsto</span>
       </div>
       <div class="numeros">
         <div>Ciclo atual<b>${a.contagem_atual}</b></div>
         <div>Média histórica<b>${formatarNumero(a.media_historica)}</b></div>
+        <div>Razão<b>${a.razao ? formatarNumero(a.razao, 2) + "×" : "—"}</b></div>
       </div>
       <div class="status-linha">
         ${STATUS_ALERTA.map(([v, r]) => `<button data-status="${v}" class="${v === a.status ? "on" : ""}"${podeGerir ? "" : ' disabled title="Seu perfil só consulta alertas"'}>${r}</button>`).join("")}
@@ -285,7 +310,7 @@ function desenharRisco() {
       <div class="numeros">
         <div>Ciclo atual<b>${r.contagem_atual}</b></div>
         <div>Média<b>${formatarNumero(r.media_historica)}</b></div>
-        <div>Razão<b>${r.razao === null ? "—" : formatarNumero(r.razao, 2) + "×"}</b></div>
+        <div>Chance de alto<b>${r.prob_alto == null ? "—" : Math.round(r.prob_alto * 100) + "%"}</b></div>
         <div>Ciclos<b>${r.ciclos_considerados}</b></div>
       </div>
       ${avisoDefasado(r)}
@@ -454,7 +479,7 @@ function selecionarBairro(nome) {
         ${extra}
         <div>Ciclo atual<b>${r ? r.contagem_atual : "—"}</b></div>
         <div>Média<b>${r ? formatarNumero(r.media_historica) : "—"}</b></div>
-        <div>Razão<b>${r && r.razao !== null ? formatarNumero(r.razao, 2) + "×" : "—"}</b></div>
+        <div>Chance de alto<b>${r && r.prob_alto != null ? Math.round(r.prob_alto * 100) + "%" : "—"}</b></div>
       </div>
       ${avisoDefasado(r)}
       <button class="btn-link" data-historico="${b.id}">Ver histórico deste bairro</button>
@@ -810,6 +835,13 @@ function tileKpi(valorHtml, rotulo, acento = false) {
   return `<div class="kpi-tile${acento ? " acento" : ""}"><b>${valorHtml}</b><span>${esc(rotulo)}</span></div>`;
 }
 
+function previstoDoModelo(bairroId) {
+  const r = riscos.find((x) => x.bairro_id === bairroId);
+  if (!r) return "—";
+  const chance = r.prob_alto == null ? "" : ` ${Math.round(r.prob_alto * 100)}%`;
+  return `<span class="selo ${esc(r.nivel_risco)}">${esc(NIVEL_LABEL[r.nivel_risco] ?? r.nivel_risco)}</span>${chance}`;
+}
+
 function desenharKpisHistorico(dados) {
   const r = dados.resumo;
   if (!r) { $("hist-kpis").innerHTML = ""; return; }
@@ -820,9 +852,9 @@ function desenharKpisHistorico(dados) {
     tileKpi(v == null ? "—" : `${v > 0 ? "+" : ""}${formatarNumero(v, 1)}%`, "vs ciclo anterior", v != null && v > 50),
     tileKpi(u.media_historica == null ? "—" : formatarNumero(u.media_historica), "média histórica"),
     tileKpi(u.razao == null ? "—" : `${formatarNumero(u.razao, 2)}×`, "razão atual"),
-    tileKpi(`<span class="selo ${esc(u.nivel_risco)}">${esc(NIVEL_LABEL[u.nivel_risco] ?? u.nivel_risco)}</span>`, "nível de risco"),
+    tileKpi(previstoDoModelo(dados.bairro.id), "risco previsto (modelo)"),
     tileKpi(r.pico.total.toLocaleString("pt-BR"), `pico (ciclo ${r.pico.ciclo_numero}, ${fmtData(r.pico.data_inicio)})`),
-    tileKpi(String(r.ciclos_em_risco_alto), `ciclos em risco alto de ${r.ciclos_com_dado}`, r.ciclos_em_risco_alto > 0),
+    tileKpi(String(r.ciclos_em_risco_alto), `ciclos que ficaram em nível alto, de ${r.ciclos_com_dado}`, r.ciclos_em_risco_alto > 0),
     tileKpi(String(dados.bairro.armadilhas_cadastradas), "armadilhas cadastradas"),
   ].join("");
 }
@@ -838,7 +870,7 @@ function desenharTabelaHistorico(serie) {
       <td><span class="selo ${esc(s.nivel_risco)}">${esc(NIVEL_LABEL[s.nivel_risco] ?? s.nivel_risco)}</span></td></tr>`)
     .reverse()
     .join("");
-  $("hist-tabela").innerHTML = `<thead><tr><th>Ciclo</th><th>Início</th><th>Total</th><th>Armadilhas</th><th>Média/armadilha</th><th>Média histórica</th><th>Razão</th><th>Risco</th></tr></thead><tbody>${linhas}</tbody>`;
+  $("hist-tabela").innerHTML = `<thead><tr><th>Ciclo</th><th>Início</th><th>Total</th><th>Armadilhas</th><th>Média/armadilha</th><th>Média histórica</th><th>Razão</th><th>Nível observado</th></tr></thead><tbody>${linhas}</tbody>`;
 }
 
 async function desenharHistoricoBairro() {
@@ -889,7 +921,7 @@ async function desenharHistoricoBairro() {
       dica:
         s.nivel_risco === "indisponivel"
           ? `${cab(s)}\nHistórico insuficiente\n(${s.ciclos_considerados} de ${lim.min_ciclos} ciclos anteriores)`
-          : `${cab(s)}\nRisco ${NIVEL_LABEL[s.nivel_risco].toLowerCase()}\n${s.razao == null ? "média histórica zero" : `${formatarNumero(s.razao, 2)}× a média (${formatarNumero(s.media_historica)})`}`,
+          : `${cab(s)}\nFicou em nível ${NIVEL_LABEL[s.nivel_risco].toLowerCase()}\n${s.razao == null ? "média histórica zero" : `${formatarNumero(s.razao, 2)}× a média (${formatarNumero(s.media_historica)})`}`,
     })),
     series: [{
       tipo: "barras",
@@ -911,10 +943,57 @@ $("hist-bairro").addEventListener("change", () =>
   desenharHistoricoBairro().catch((e) => mostrarStatus(`Erro no histórico do bairro. ${e.message}`, true)),
 );
 
+/* ---------- modelo de risco (machine learning) ---------- */
+const pct = (v) => `${Math.round(v * 100)}%`;
+const dec2 = (v) => formatarNumero(v, 2);
+const NOME_VARIAVEL = {
+  lag1: "Ovos no último ciclo", lag2: "Ovos no penúltimo ciclo", media_movel_3: "Média dos 3 últimos ciclos",
+  tendencia: "Subindo ou descendo", lag1_rel: "Último ciclo ÷ média do bairro", mm3_rel: "Média de 3 ÷ média do bairro",
+  media_6: "Média dos 6 últimos ciclos", mes: "Mês do ano",
+};
+
+async function desenharModeloRisco() {
+  let r;
+  try {
+    r = await buscarJson("/dashboard/modelo-risco");
+  } catch (err) {
+    $("ml-resumo").textContent = `Não foi possível carregar o modelo agora. ${err.message}`;
+    return;
+  }
+  const d = r.dados, a = r.avaliacao;
+  $("ml-resumo").textContent = d.treinado
+    ? `${r.algoritmo}. Aprendeu com ${d.exemplos} exemplos de ${d.bairros_com_historico} bairros (${d.ciclos} ciclos no sistema). ` +
+      `Exemplos por nível: ${["baixo", "medio", "alto"].map((n) => `${NIVEL_LABEL[n].toLowerCase()} ${d.distribuicao_classes[n] ?? 0}`).join(" · ")}.`
+    : `${r.algoritmo}. Ainda não foi treinado.`;
+  $("ml-avisos").innerHTML = r.avisos.map((t) => `<div class="aviso-defasado">${esc(t)}</div>`).join("");
+
+  if (a.disponivel) {
+    $("ml-validacao-texto").textContent =
+      `Nos últimos ciclos, o modelo previu ${a.previsoes} vezes usando só o que já tinha acontecido; ${a.ciclos_de_alto_real} delas terminaram em risco alto de verdade.`;
+    $("ml-validacao").innerHTML = [
+      tileKpi(pct(a.acerto_geral), "acerto nos 3 níveis"),
+      tileKpi(pct(a.recall_alto), "dos riscos altos, quantos ele avisou"),
+      tileKpi(pct(a.precisao_alto), "dos avisos de alto, quantos eram"),
+      tileKpi(a.auc_alto == null ? "—" : dec2(a.auc_alto), "AUC (1 = perfeito, 0,5 = acaso)"),
+    ].join("");
+  } else {
+    $("ml-validacao-texto").textContent = a.motivo || "Ainda sem validação.";
+    $("ml-validacao").innerHTML = "";
+  }
+
+  const imp = Object.entries(r.importancias).sort((x, y) => y[1] - x[1]);
+  const maior = imp.length ? imp[0][1] : 1;
+  $("ml-importancias").innerHTML = imp.map(([nome, v]) =>
+    `<div class="barra-h-linha"><span class="barra-h-rotulo" title="${esc(NOME_VARIAVEL[nome] ?? nome)}">${esc(NOME_VARIAVEL[nome] ?? nome)}</span>` +
+    `<span class="barra-h-trilho"><span class="barra-h-preenchido" style="width:${Math.max(2, (v / maior) * 100)}%;background:var(--mata-2)"></span></span>` +
+    `<span class="barra-h-valor">${pct(v)}</span></div>`).join("") || '<p class="vazio">Sem dados.</p>';
+}
+
 async function carregarIndicadores() {
   indicadoresCarregados = true;
   popularSelectHistorico();
   await desenharKpisIndicadores();
+  desenharModeloRisco().catch(() => {}); // pode demorar na 1ª vez: não segura o resto da tela
   await Promise.all([
     desenharHistoricoBairro(),
     desenharTendencia(),

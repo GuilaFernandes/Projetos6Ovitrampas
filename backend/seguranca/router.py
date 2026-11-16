@@ -4,11 +4,12 @@ from sqlalchemy.orm import Session
 
 from coleta import models as coleta_models
 from seguranca import config, service
-from seguranca.deps import checar_origem, exige, ip_do_cliente, sessao_atual, sessao_pre_mfa, sessao_qualquer
+from seguranca.deps import base_da_sessao, checar_origem, exige, ip_do_cliente, sessao_atual, sessao_pre_mfa, sessao_qualquer
 from seguranca.models import Auditoria, Sessao, Usuario, agora_utc
 from seguranca.permissoes import GERIR_USUARIOS, PAPEIS, VER_AUDITORIA, permissoes_do_papel
 from seguranca.schemas import (
     AuditoriaOut,
+    BaseIn,
     LoginIn,
     LoginOut,
     MeOut,
@@ -21,7 +22,7 @@ from seguranca.schemas import (
     UsuarioOut,
     UsuarioUpdate,
 )
-from shared.database import get_db
+from shared.database import base_sintetica_disponivel, get_db
 
 router = APIRouter(tags=["seguranca"])
 
@@ -35,6 +36,8 @@ def _me(usuario: Usuario, sessao: Sessao) -> MeOut:
         distrito_id=usuario.distrito_id,
         troca_senha_obrigatoria=usuario.troca_senha_obrigatoria,
         mfa_ativo=usuario.mfa_ativo,
+        base_ativa=base_da_sessao(sessao),
+        bases_disponiveis=["real", "sintetica"] if usuario.papel == "admin" and base_sintetica_disponivel() else ["real"],
         permissoes=sorted(permissoes_do_papel(usuario.papel)),
         csrf_token=sessao.csrf_token,
     )
@@ -169,6 +172,20 @@ def mfa_novos_codigos(
     except service.ErroNegocio as exc:
         raise _erro(exc)
     return MfaCodigosOut(codigos_recuperacao=codigos)
+
+
+@router.post("/auth/base", response_model=MeOut)
+def trocar_base(
+    dados: BaseIn, request: Request, sessao: Sessao = Depends(sessao_atual),
+    usuario: Usuario = Depends(exige(GERIR_USUARIOS)), db: Session = Depends(get_db),
+):
+    """Alterna ESTA sessão entre a base real e a sintética (só admin). Não mexe nos dados de ninguém."""
+    if dados.base == "sintetica" and not base_sintetica_disponivel():
+        raise HTTPException(status_code=409, detail="Não existe base sintética gerada. Rode scripts/gerar_base_sintetica.py.")
+    sessao.base = dados.base
+    db.commit()
+    service.registrar_auditoria(db, "base_alterada", usuario=usuario, ip=ip_do_cliente(request), detalhe={"base": dados.base})
+    return _me(usuario, sessao)
 
 
 @router.get("/auth/me", response_model=MeOut)

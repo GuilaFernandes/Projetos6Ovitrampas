@@ -25,6 +25,9 @@ ROTAS = {
     "ler:alertas": ("GET", "/dashboard/central-de-alertas", {}),
     "ler:serie": ("GET", "/dashboard/serie-historica?distrito_id=1", {}),
     "ler:historico": ("GET", "/dashboard/historico-bairro?bairro_id=1", {}),
+    "ler:ml": ("GET", "/dashboard/modelo-risco", {}),
+    "usuarios:gerir:base": ("POST", "/auth/base", {"json": {"base": "real"}}),
+    "usuarios:gerir:redefinir_mfa": ("POST", "/usuarios/1/redefinir-mfa", {}),
     "coleta:registrar": ("POST", "/coleta/registros", {"json": {"armadilha_codigo": "X1", "ciclo_numero": 1, "contagem_ovos": 1}}),
     "ciclo:criar": ("POST", "/coleta/ciclos", {"json": {"data_inicio": "2030-01-01", "data_fim": "2030-01-15"}}),
     "coleta:importar": ("POST", "/coleta/importar", {"files": {"arquivo": CSV_MINIMO}}),
@@ -294,3 +297,4 @@ def test_auditoria_so_permite_leitura_e_limita_o_tamanho_da_pagina(cliente, sess
         cliente.post("/auth/login", json={"username": "x" * 5, "senha": "qualquer-coisa-1"})
     assert len(cliente.get("/auditoria?limite=2").json()) == 2
     assert len(cliente.get("/auditoria?limite=999999").json()) <= 500
+

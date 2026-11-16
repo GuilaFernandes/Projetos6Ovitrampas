@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from seguranca import config, service
 from seguranca.models import Sessao, Usuario
 from seguranca.permissoes import permissoes_do_papel
-from shared.database import get_db
+from shared.database import base_sintetica_disponivel, get_db, sessao_da_base
 
 METODOS_SEGUROS = {"GET", "HEAD", "OPTIONS"}
 
@@ -61,6 +61,26 @@ def sessao_atual(sessao: Sessao = Depends(sessao_qualquer)) -> Sessao:
     if not sessao.mfa_ok:
         raise HTTPException(status_code=401, detail="Verificação em duas etapas pendente.")
     return sessao
+
+
+def base_da_sessao(sessao: Sessao) -> str:
+    """Base de dados que ESTA pessoa enxerga. Só admin pode estar na sintética, e só se ela existir;
+    qualquer outra situação cai na real (falha pro lado seguro)."""
+    if sessao.base == "sintetica" and sessao.usuario.papel == "admin" and base_sintetica_disponivel():
+        return "sintetica"
+    return "real"
+
+
+def get_db_dados(request: Request, sessao: Sessao = Depends(sessao_atual)):
+    """Sessão do banco de DADOS (ovos, ciclos, risco, alertas) da base escolhida pela sessão.
+    Usuários, sessões e auditoria não passam por aqui: ficam sempre no banco real."""
+    base = base_da_sessao(sessao)
+    request.state.base_ativa = base
+    db = sessao_da_base(base)
+    try:
+        yield db
+    finally:
+        db.close()
 
 
 def usuario_atual(sessao: Sessao = Depends(sessao_atual)) -> Usuario:

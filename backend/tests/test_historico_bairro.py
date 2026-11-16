@@ -1,4 +1,4 @@
-"""Histórico por bairro: série por ciclo, média por armadilha e o risco "de época"."""
+﻿"""Histórico por bairro: série por ciclo, média por armadilha e o risco "de época"."""
 import pytest
 
 from coleta import models as coleta_models
@@ -43,13 +43,14 @@ def test_historico_risco_usa_so_a_janela_de_ciclos_anteriores():
     assert saida[0]["nivel_risco"] == "indisponivel"
 
 
-def test_historico_do_ultimo_ciclo_bate_com_o_calculo_oficial_de_risco(db):
-    """Uma regra só: o que o gráfico mostra pro ciclo mais recente É o que o modelo calcula."""
+def test_historico_do_ultimo_ciclo_bate_com_a_media_e_a_razao_do_calculo_oficial(db):
+    """Uma conta só: a média e a razão que o gráfico mostra pro ciclo mais recente SÃO as do cálculo
+    oficial. (O nível previsto vem do modelo de ML; o gráfico mostra o nível OBSERVADO.)"""
     bairro = popular(db, [10, 12, 9, 11, 40, 8, 30])
     ultimo = previsao_service.coleta_service.ciclo_mais_recente(db)
-    oficial = previsao_service.calcular_risco_bairro(db, bairro, ultimo)
+    oficial = previsao_service.calcular_risco_bairro(db, bairro, ultimo, modelo=None)
     reconstruido = previsao_service.historico_risco([t for _, t, _ in previsao_service.coleta_service.serie_historica_bairro(db, bairro.id)])[-1]
-    assert reconstruido["nivel_risco"] == oficial.nivel_risco
+    assert reconstruido["nivel_risco"] == "alto"  # 30 contra a média 14 (razão 2,1): como o ciclo realmente ficou
     assert reconstruido["media_historica"] == pytest.approx(oficial.media_historica)
     assert reconstruido["razao"] == pytest.approx(oficial.razao)
     assert reconstruido["ciclos_considerados"] == oficial.ciclos_considerados
@@ -107,3 +108,4 @@ def test_variacao_nao_divide_por_zero(cliente, sessao_db):
 def test_historico_exige_login(cliente, sessao_db):
     bairro = popular(sessao_db, [1, 2, 3])
     assert cliente.get(f"/dashboard/historico-bairro?bairro_id={bairro.id}").status_code == 401
+

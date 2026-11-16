@@ -13,6 +13,16 @@
 <body class="carregando">
 <div class="app">
 
+  <div class="barra-base" id="barra-base" hidden>
+    <span class="barra-base-texto" id="barra-base-texto"></span>
+    <label class="barra-base-troca"><span>Base de dados</span>
+      <select id="base-ativa" aria-label="Escolher a base de dados">
+        <option value="real">Real</option>
+        <option value="sintetica">Preenchida (sintética)</option>
+      </select>
+    </label>
+  </div>
+
   <header class="topo">
     <div class="topo-linha">
       <div class="marca">
@@ -41,7 +51,7 @@
     <!-- ALERTAS -->
     <section class="aba ativa" id="aba-alertas">
       <h2>Alertas</h2>
-      <p class="dica">Bairros com risco alto no ciclo mais recente. Marque o andamento de cada um.</p>
+      <p class="dica">Bairros que o modelo de machine learning prevê com risco alto no próximo ciclo. Marque o andamento de cada um.</p>
       <label><select id="filtro-distrito"><option value="">Todos os distritos</option></select></label>
       <div class="espaco-12"></div>
       <div id="alertas-container" class="lista"><p class="vazio">Carregando…</p></div>
@@ -50,7 +60,7 @@
     <!-- RISCO -->
     <section class="aba" id="aba-risco">
       <h2>Risco por bairro</h2>
-      <p class="dica">Contagem do ciclo atual comparada com a média dos ciclos anteriores.</p>
+      <p class="dica">Nível de risco que o modelo de machine learning prevê para o próximo ciclo, a partir do histórico de ovos. Contagem e média são só referência.</p>
       <input id="busca-bairro" type="search" placeholder="Buscar bairro…" />
       <div class="espaco-12"></div>
       <div class="chips" id="chips-risco">
@@ -167,7 +177,7 @@
             <div class="grafico" id="hist-grafico-media" role="img" aria-label="Gráfico de linha: média de ovos por armadilha em cada ciclo"></div>
           </figure>
           <figure class="grafico-bloco largo">
-            <figcaption>Risco em cada ciclo <small>razão = contagem ÷ média histórica</small></figcaption>
+            <figcaption>Como cada ciclo ficou <small>razão = contagem ÷ média dos ciclos anteriores</small></figcaption>
             <div class="grafico" id="hist-grafico-risco" role="img" aria-label="Gráfico de barras: razão entre a contagem do ciclo e a média histórica"></div>
             <div class="legenda" id="hist-legenda-risco"></div>
           </figure>
@@ -175,6 +185,23 @@
         <details class="ajuda-formato">
           <summary>Ver os números em tabela</summary>
           <div class="tabela-rolavel"><table id="hist-tabela"></table></div>
+        </details>
+      </div>
+
+      <div class="painel painel-largo" id="painel-ml">
+        <div class="painel-topo"><h3>Modelo de risco (machine learning)</h3></div>
+        <p class="dica-mini" id="ml-resumo">Carregando…</p>
+        <div id="ml-avisos"></div>
+        <h4 class="subtitulo-painel">Como ele se sai quando prevê o futuro</h4>
+        <p class="dica-mini" id="ml-validacao-texto"></p>
+        <div class="kpis-grid kpis-mini" id="ml-validacao"></div>
+        <h4 class="subtitulo-painel">O que mais pesa na decisão</h4>
+        <div class="barras-h" id="ml-importancias"></div>
+        <details class="ajuda-formato">
+          <summary>Como o modelo funciona</summary>
+          <p>É um <b>Random Forest</b>: 300 árvores de decisão rasas que votam. Ele aprende com o histórico de ovos do próprio sistema: para cada bairro e ciclo, olha só o passado (totais dos 3 últimos ciclos, tendência, quanto está acima da média dos 6 últimos e o mês) e aprende a prever se o ciclo seguinte fica abaixo, perto ou bem acima do normal do bairro.</p>
+          <p>"Alto" significa mais de 1,5 vez a média dos 6 ciclos anteriores; "médio", mais de 1,0 vez. A "chance de risco alto" é a fração das árvores que votaram em alto.</p>
+          <p>A validação é <b>temporal</b>: para cada um dos últimos ciclos, o modelo treina só com os anteriores e prevê aquele, sem nunca olhar para a frente. Como poucos bairros têm histórico longo, o desempenho é limitado, e a tela mostra isso em vez de esconder. Cada análise nova importada melhora o modelo.</p>
         </details>
       </div>
 

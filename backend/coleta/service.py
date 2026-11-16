@@ -174,6 +174,29 @@ def contagem_de_todos_bairros_no_ciclo(db: Session, ciclo_numero: int) -> dict[i
     return {bairro_id: int(total) for bairro_id, total in linhas}
 
 
+def series_de_totais_por_bairro(db: Session) -> dict[int, list[tuple[int, "date", int]]]:
+    """{bairro_id: [(nº do ciclo, início do ciclo, total de ovos)]} em ordem cronológica, numa
+    consulta só. Só entram os ciclos em que o bairro teve coleta (ausência de coleta não é zero).
+    É o material de treino do modelo de risco (ml/risco_rf.py)."""
+    linhas = (
+        db.query(
+            models.Armadilha.bairro_id,
+            models.Ciclo.numero,
+            models.Ciclo.data_inicio,
+            func.coalesce(func.sum(models.Coleta.contagem_ovos), 0),
+        )
+        .join(models.Coleta, models.Coleta.armadilha_id == models.Armadilha.id)
+        .join(models.Ciclo, models.Coleta.ciclo_id == models.Ciclo.id)
+        .group_by(models.Armadilha.bairro_id, models.Ciclo.id)
+        .order_by(models.Armadilha.bairro_id, models.Ciclo.numero)
+        .all()
+    )
+    series: dict[int, list] = {}
+    for bairro_id, numero, inicio, total in linhas:
+        series.setdefault(bairro_id, []).append((numero, inicio, int(total)))
+    return series
+
+
 def serie_historica_distrito(db: Session, distrito_id: int) -> list[tuple[int, "models.Ciclo", int]]:
     """Total de ovos por ciclo, somando todos os bairros de um distrito -- só entram
     ciclos em que o distrito teve alguma coleta (mesmo raciocínio de
