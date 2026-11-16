@@ -413,9 +413,10 @@
     .app {
       max-width: none; width: 100%; height: 100dvh; margin: 0;
       border-radius: 0; box-shadow: none;
-      display: grid; grid-template-columns: 232px 1fr; grid-template-rows: auto 1fr;
-      grid-template-areas: "topo topo" "nav main";
+      display: grid; grid-template-columns: 232px 1fr; grid-template-rows: auto auto 1fr;
+      grid-template-areas: "base base" "topo topo" "nav main";
     }
+    .barra-base { grid-area: base; }
 
     /* faixa do topo bem mais baixa que no celular: logo e KPIs lado a lado
        numa linha só, em vez de empilhados com respiro de app de telefone. */
