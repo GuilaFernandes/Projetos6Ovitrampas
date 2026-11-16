@@ -1,10 +1,11 @@
-﻿"""Tabelas de segurança. São ADICIONADAS ao mesmo banco de sempre (`create_all` só cria o
+"""Tabelas de segurança. São ADICIONADAS ao mesmo banco de sempre (`create_all` só cria o
 que falta) -- nada nas tabelas de coleta/previsão foi alterado."""
 from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
+from seguranca.cripto import TextoCifrado
 from shared.database import Base
 
 
@@ -18,7 +19,7 @@ class Usuario(Base):
 
     id = Column(Integer, primary_key=True)
     username = Column(String(40), unique=True, nullable=False, index=True)
-    nome = Column(String(120), nullable=False)
+    nome = Column(TextoCifrado, nullable=False)  # dado pessoal: cifrado no banco (cripto.TextoCifrado)
     # Argon2id (já inclui sal e parâmetros). NUNCA a senha em si.
     senha_hash = Column(String(255), nullable=False)
     papel = Column(String(20), nullable=False)
@@ -73,13 +74,15 @@ class Sessao(Base):
     criado_em = Column(DateTime, nullable=False, default=agora_utc)
     ultimo_uso_em = Column(DateTime, nullable=False, default=agora_utc)
     expira_em = Column(DateTime, nullable=False)  # limite absoluto
-    ip = Column(String(45), nullable=True)
-    user_agent = Column(String(200), nullable=True)
+    ip = Column(TextoCifrado, nullable=True)  # dado pessoal: cifrado no banco
+    user_agent = Column(TextoCifrado, nullable=True)
     revogada = Column(Boolean, nullable=False, default=False)
     # Falso = só a senha foi conferida (pré-sessão, vida curta): falta a 2ª etapa.
     mfa_ok = Column(Boolean, nullable=False, default=False)
     # Base de dados que esta sessão enxerga: "real" (padrão) ou "sintetica" (só admin alterna).
     base = Column(String(12), nullable=False, default="real")
+    # Última vez que a pessoa provou o 2º fator NESTA sessão: ações críticas exigem isso recente (step-up).
+    mfa_confirmado_em = Column(DateTime, nullable=True)
 
     usuario = relationship("Usuario")
 
@@ -98,6 +101,10 @@ class Auditoria(Base):
     entidade = Column(String(40), nullable=True)
     entidade_id = Column(String(40), nullable=True)
     detalhe = Column(Text, nullable=True)  # JSON curto
-    ip = Column(String(45), nullable=True)
+    ip = Column(TextoCifrado, nullable=True)  # dado pessoal: cifrado no banco
     sucesso = Column(Boolean, nullable=False, default=True)
+    # Cadeia de integridade (HMAC-SHA256): cada linha amarra a anterior. Editar ou apagar uma linha do
+    # meio quebra a cadeia e a verificação aponta onde. Linhas antigas (sem hash) ficam fora da cadeia.
+    hash_anterior = Column(String(64), nullable=True)
+    hash_registro = Column(String(64), nullable=True, index=True)
 

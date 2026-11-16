@@ -1,10 +1,12 @@
 """Rotas de autenticação, gestão de usuários (admin) e consulta à trilha de auditoria."""
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+import hashlib
+
+from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from coleta import models as coleta_models
-from seguranca import config, service
-from seguranca.deps import base_da_sessao, checar_origem, exige, ip_do_cliente, sessao_atual, sessao_pre_mfa, sessao_qualquer
+from seguranca import config, estego, service
+from seguranca.deps import base_da_sessao, checar_origem, exige, exige_recente, ip_do_cliente, sessao_atual, sessao_pre_mfa, sessao_qualquer
 from seguranca.models import Auditoria, Sessao, Usuario, agora_utc
 from seguranca.permissoes import GERIR_USUARIOS, PAPEIS, VER_AUDITORIA, permissoes_do_papel
 from seguranca.schemas import (
@@ -188,6 +190,20 @@ def trocar_base(
     return _me(usuario, sessao)
 
 
+@router.post("/auth/mfa/reautenticar")
+def mfa_reautenticar(
+    dados: MfaCodigoIn, request: Request, sessao: Sessao = Depends(sessao_atual), db: Session = Depends(get_db)
+):
+    """Step-up: confirma o código do app de novo pra liberar ações críticas por alguns minutos."""
+    usuario = sessao.usuario
+    _limitar_mfa(usuario, request, db)
+    try:
+        service.reautenticar_mfa(db, sessao, dados.codigo, ip=ip_do_cliente(request))
+    except service.ErroLogin:
+        raise HTTPException(status_code=401, detail="Código inválido. Use o código novo do app (não pode repetir o último).")
+    return {"ok": True, "valido_por_minutos": config.MFA_REAUTENTICAR_MIN}
+
+
 @router.get("/auth/me", response_model=MeOut)
 def eu(sessao: Sessao = Depends(sessao_atual)):
     return _me(sessao.usuario, sessao)
@@ -227,7 +243,7 @@ def listar_usuarios(_: Usuario = Depends(exige(GERIR_USUARIOS)), db: Session = D
 
 @router.post("/usuarios", status_code=201)
 def criar_usuario(
-    dados: UsuarioCreate, request: Request, admin: Usuario = Depends(exige(GERIR_USUARIOS)), db: Session = Depends(get_db)
+    dados: UsuarioCreate, request: Request, admin: Usuario = Depends(exige_recente(GERIR_USUARIOS)), db: Session = Depends(get_db)
 ):
     temporaria = service.gerar_senha_temporaria()
     try:
@@ -255,7 +271,7 @@ def _alvo(db: Session, usuario_id: int) -> Usuario:
 @router.patch("/usuarios/{usuario_id}", response_model=UsuarioOut)
 def atualizar_usuario(
     usuario_id: int, dados: UsuarioUpdate, request: Request,
-    admin: Usuario = Depends(exige(GERIR_USUARIOS)), db: Session = Depends(get_db),
+    admin: Usuario = Depends(exige_recente(GERIR_USUARIOS)), db: Session = Depends(get_db),
 ):
     alvo = _alvo(db, usuario_id)
     mudou_privilegio = False
@@ -300,7 +316,7 @@ def atualizar_usuario(
 
 @router.post("/usuarios/{usuario_id}/redefinir-senha")
 def redefinir_senha(
-    usuario_id: int, request: Request, admin: Usuario = Depends(exige(GERIR_USUARIOS)), db: Session = Depends(get_db)
+    usuario_id: int, request: Request, admin: Usuario = Depends(exige_recente(GERIR_USUARIOS)), db: Session = Depends(get_db)
 ):
     alvo = _alvo(db, usuario_id)
     temporaria = service.redefinir_senha_por_admin(db, alvo)
@@ -312,7 +328,7 @@ def redefinir_senha(
 
 @router.post("/usuarios/{usuario_id}/redefinir-mfa", response_model=UsuarioOut)
 def redefinir_mfa(
-    usuario_id: int, request: Request, admin: Usuario = Depends(exige(GERIR_USUARIOS)), db: Session = Depends(get_db)
+    usuario_id: int, request: Request, admin: Usuario = Depends(exige_recente(GERIR_USUARIOS)), db: Session = Depends(get_db)
 ):
     """Pessoa perdeu o celular E os códigos de recuperação: apaga a 2ª etapa; ela cadastra de novo no próximo acesso."""
     alvo = _alvo(db, usuario_id)
@@ -326,7 +342,7 @@ def redefinir_mfa(
 
 @router.post("/usuarios/{usuario_id}/desbloquear", response_model=UsuarioOut)
 def desbloquear(
-    usuario_id: int, request: Request, admin: Usuario = Depends(exige(GERIR_USUARIOS)), db: Session = Depends(get_db)
+    usuario_id: int, request: Request, admin: Usuario = Depends(exige_recente(GERIR_USUARIOS)), db: Session = Depends(get_db)
 ):
     alvo = _alvo(db, usuario_id)
     alvo.falhas_login, alvo.bloqueado_ate = 0, None
@@ -340,6 +356,34 @@ def desbloquear(
 # --------------------------------------------------------------------------------------
 # Trilha de auditoria (somente leitura -- não existe rota pra editar nem apagar)
 # --------------------------------------------------------------------------------------
+@router.post("/auditoria/verificar-marca")
+def verificar_marca(
+    request: Request, arquivo: UploadFile = File(...),
+    admin: Usuario = Depends(exige(VER_AUDITORIA)), db: Session = Depends(get_db),
+):
+    """Lê a marca d'água escondida num PNG exportado pelo sistema: diz quem exportou, quando e de qual base."""
+    if not service.limitador_escrita_pesada.permitir(f"marca:{admin.id}"):
+        raise HTTPException(status_code=429, detail="Muitas verificações seguidas. Aguarde um minuto.")
+    conteudo = arquivo.file.read(config.UPLOAD_MAX_BYTES + 1)
+    if len(conteudo) > config.UPLOAD_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="Arquivo grande demais.")
+    dados = estego.ler_marca(conteudo)
+    achou = None
+    if dados:
+        achou = db.query(Auditoria).filter(Auditoria.acao == "relatorio_exportado", Auditoria.entidade_id == str(dados.get("id", ""))[:40]).first() is not None
+    service.registrar_auditoria(
+        db, "marca_verificada", usuario=admin, ip=ip_do_cliente(request), sucesso=bool(dados),
+        detalhe={"encontrada": bool(dados), "sha256": hashlib.sha256(conteudo).hexdigest()},
+    )
+    return {"encontrada": bool(dados), "dados": dados, "registrada_na_auditoria": achou}
+
+
+@router.get("/auditoria/integridade")
+def integridade_da_auditoria(_: Usuario = Depends(exige(VER_AUDITORIA)), db: Session = Depends(get_db)):
+    """Confere a cadeia de HMAC da trilha: acusa a primeira linha editada ou removida."""
+    return service.verificar_trilha(db)
+
+
 @router.get("/auditoria", response_model=list[AuditoriaOut])
 def listar_auditoria(
     limite: int = 100,

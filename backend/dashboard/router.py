@@ -1,14 +1,17 @@
 """Endpoints que o dashboard web consome. Só lê -- nunca grava -- e só chama as
 funções públicas de coleta/service.py e previsao/service.py, nunca os models
 direto de outro módulo. Toda rota exige login (permissão `ler`)."""
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
 from coleta import service as coleta_service
+from dashboard import relatorio
 from ml import risco_rf
+from seguranca import estego
+from seguranca import service as seguranca_service
 from previsao import schemas as previsao_schemas
 from previsao import service as previsao_service
-from seguranca.deps import exige, get_db_dados
+from seguranca.deps import exige, get_db_dados, ip_do_cliente
 from seguranca.models import Usuario
 from seguranca.permissoes import LER
 from shared.config import JANELA_HISTORICO_CICLOS, LIMIAR_RISCO_ALTO, LIMIAR_RISCO_MEDIO, MIN_CICLOS_HISTORICO
@@ -62,6 +65,30 @@ def serie_historica(distrito_id: int, db: Session = Depends(get_db_dados)):
         {"ciclo_numero": numero, "data_inicio": data_inicio.isoformat(), "total": total}
         for numero, data_inicio, total in linhas
     ]
+
+
+@router.get("/exportar-relatorio.png")
+def exportar_relatorio(request: Request, usuario: Usuario = Depends(_ler), db: Session = Depends(get_db_dados)):
+    """Relatório de risco em PNG com **marca d'água esteganográfica**: quem exportou, quando e de qual base ficam
+    escondidos nos pixels (e a exportação vai pra auditoria). Vazou? O admin descobre a origem em Admin."""
+    if not seguranca_service.limitador_escrita_pesada.permitir(f"export:{usuario.id}"):
+        raise HTTPException(status_code=429, detail="Muitas exportações seguidas. Aguarde um minuto.")
+    nomes = {b.id: b.nome for b in coleta_service.listar_bairros(db)}
+    riscos = [r for r in previsao_service.listar_risco_mais_recente(db) if r.nivel_risco != "indisponivel"]
+    riscos.sort(key=lambda r: (r.prob_alto or 0), reverse=True)
+    linhas = [
+        {"nome": nomes.get(r.bairro_id, str(r.bairro_id)), "nivel": getattr(r.nivel_risco, "value", r.nivel_risco),
+         "prob_alto": r.prob_alto, "contagem_atual": r.contagem_atual}
+        for r in riscos[:20]
+    ]
+    base = getattr(request.state, "base_ativa", "real")
+    dados = estego.criar_dados(usuario.id, usuario.username, base)
+    png = estego.embutir(relatorio.desenhar(linhas, base), dados)
+    seguranca_service.registrar_auditoria(
+        db, "relatorio_exportado", usuario=usuario, ip=ip_do_cliente(request), entidade="relatorio",
+        entidade_id=dados["id"], detalhe={"base": base, "linhas": len(linhas), "marca": dados["id"]},
+    )
+    return Response(png, media_type="image/png", headers={"Content-Disposition": 'attachment; filename="risco-por-bairro.png"'})
 
 
 @router.get("/modelo-risco")

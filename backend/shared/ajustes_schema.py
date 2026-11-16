@@ -1,4 +1,4 @@
-﻿"""Ajustes de schema para bancos que JÁ existiam.
+"""Ajustes de schema para bancos que JÁ existiam.
 
 `Base.metadata.create_all` só cria o que falta (tabelas inteiras); não acrescenta índice nem
 restrição a tabela antiga. Como o projeto não usa uma ferramenta de migração (Alembic) nesta
@@ -30,6 +30,9 @@ COLUNAS_NOVAS = [
     ("sessoes", "mfa_ok", "BOOLEAN NOT NULL DEFAULT 0"),
     ("risco_bairro", "prob_alto", "FLOAT"),
     ("sessoes", "base", "VARCHAR(12) NOT NULL DEFAULT 'real'"),
+    ("sessoes", "mfa_confirmado_em", "DATETIME"),
+    ("auditoria", "hash_anterior", "VARCHAR(64)"),
+    ("auditoria", "hash_registro", "VARCHAR(64)"),
 ]
 
 

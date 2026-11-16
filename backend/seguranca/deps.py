@@ -2,13 +2,14 @@
 e `exige(permissao)` -- que fica em CADA rota (a checagem de verdade é aqui, no servidor;
 o que o frontend esconde é só conveniência)."""
 import secrets
+from datetime import timedelta
 from urllib.parse import urlparse
 
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from seguranca import config, service
-from seguranca.models import Sessao, Usuario
+from seguranca.models import Sessao, Usuario, agora_utc
 from seguranca.permissoes import permissoes_do_papel
 from shared.database import base_sintetica_disponivel, get_db, sessao_da_base
 
@@ -102,6 +103,23 @@ def exige(permissao: str):
                 detalhe={"permissao": permissao, "rota": request.url.path, "metodo": request.method},
             )
             raise HTTPException(status_code=403, detail="Você não tem permissão para esta ação.")
+        return usuario
+
+    return dependencia
+
+
+def exige_recente(permissao: str):
+    """Como `exige`, mas pra ações CRÍTICAS: além da permissão, o 2º fator precisa ter sido confirmado há
+    pouco (step-up). Sessão roubada/esquecida aberta não consegue, por exemplo, criar um administrador."""
+    base = exige(permissao)
+
+    def dependencia(usuario: Usuario = Depends(base), sessao: Sessao = Depends(sessao_atual)) -> Usuario:
+        confirmado = sessao.mfa_confirmado_em
+        if confirmado is None or agora_utc() - confirmado > timedelta(minutes=config.MFA_REAUTENTICAR_MIN):
+            raise HTTPException(
+                status_code=403,
+                detail="Reautenticação necessária: confirme o código do aplicativo para continuar.",
+            )
         return usuario
 
     return dependencia

@@ -73,6 +73,29 @@ JS e CSS em arquivos externos ⇒ CSP `script-src 'self'` e `style-src 'self'` (
 `base-uri 'none'`, `object-src 'none'`. Token CSRF só em memória (nunca em `localStorage`); o cookie
 de sessão não é legível por JavaScript. A tela só aparece depois de `/auth/me` confirmar a sessão.
 
+## 3.4 Camadas adicionais (criptografia, esteganografia, step-up, integridade)
+
+| Requisito | O que foi implementado | Onde |
+|---|---|---|
+| **Criptografia de senhas** | Argon2id (sal por senha, custo da RFC 9106); a senha nunca é guardada nem logada | `seguranca/service.py` |
+| **Criptografia em repouso (campos)** | Nome, IP e navegador vão **cifrados** para o banco (Fernet: AES-128-CBC + HMAC-SHA256), de forma transparente (`TextoCifrado`); valor antigo em claro é cifrado na subida | `seguranca/cripto.py` |
+| **Gestão de chaves** | Uma chave-mestra → **subchaves por finalidade** (HKDF-SHA256: campos, auditoria, esteganografia); **rotação** sem perda de dado (`python -m seguranca.rotacionar_chaves`) | `cripto.py`, `rotacionar_chaves.py` |
+| **Criptografia de segredos MFA** | Segredo TOTP cifrado no banco; códigos de recuperação só como hash SHA-256 | `seguranca/mfa.py` |
+| **Backup cifrado** | Fernet sobre cópia consistente do SQLite | `scripts/backup_cifrado.py` |
+| **Criptografia em trânsito** | HTTPS via proxy (cookie `Secure`, HSTS) | `deploy/Caddyfile.exemplo` |
+| **Esteganografia** | **Marca d'água invisível** (LSB com ordem secreta) no relatório PNG exportado: quem exportou, quando e de qual base, **cifrado e autenticado**; o admin lê a marca de um arquivo vazado | `seguranca/estego.py`, `dashboard/relatorio.py` |
+| **MFA** | TOTP (RFC 6238) obrigatório para todos + códigos de recuperação + anti-replay + bloqueio por falhas | `seguranca/mfa.py` |
+| **Step-up (reautenticação)** | Ações críticas (criar/alterar usuário, redefinir senha/MFA, desbloquear) exigem o código do app confirmado há ≤ 10 min | `deps.exige_recente` |
+| **Controle de acesso** | RBAC com 5 perfis conferido no servidor em cada rota; escopo por distrito; só admin troca de base; falha pro lado seguro | `seguranca/permissoes.py`, `deps.py` |
+| **Integridade da auditoria** | Cadeia de **HMAC-SHA256**: cada registro amarra o anterior; editar/apagar uma linha quebra a cadeia e a verificação aponta onde | `service.verificar_trilha`, aba Admin |
+| **Isolamento** | Usuários, sessões e auditoria sempre no banco real, mesmo quando a sessão usa a base sintética | `shared/database.py` |
+
+**Limites honestos desta rodada**
+* **Esteganografia:** a marca só sobrevive a PNG sem perdas; JPEG, redimensionar, recortar ou tirar print a destroem. Detecta cópia do arquivo exportado, não foto da tela. É rastreio, não proteção: quem sabe dela pode regravar a imagem.
+* **Cadeia de auditoria:** apagar só as **últimas** linhas não quebra a cadeia (guarde `ultimo_hash` fora do servidor), e quem tem a chave-mestra consegue refazê-la.
+* **Chave-mestra:** perdê-la torna ilegíveis os campos cifrados e os segredos de MFA. Guarde-a (e a cópia) fora do servidor; ela é o ativo mais sensível do sistema.
+* **Campos cifrados:** os demais dados (contagens de ovos, bairros) seguem em claro no SQLite; para cifrar o arquivo inteiro, use disco cifrado (BitLocker) ou PostgreSQL com TDE.
+
 ## 4. LGPD (Lei 13.709/2018)
 
 **Inventário de dado pessoal** (o sistema de ovitrampas em si trata dado *ambiental*, não de pessoas):
@@ -94,7 +117,7 @@ titular (acesso/correção/eliminação de `usuarios`).
 
 ```bash
 cd backend
-python -m pytest -q                     # 319 testes (acesso, autenticação, MFA, HTTP, importação, histórico, modelo de risco)
+python -m pytest -q                     # 408 testes (acesso, autenticação, MFA, criptografia, esteganografia, auditoria, HTTP, importação, modelo de risco)
 pip install bandit pip-audit
 python -m bandit -r . -x ./.venv,./tests   # 0 médio/alto; 2 "baixo" = random() do gerador de dado SINTÉTICO (db/seed.py)
 python -m pip_audit                        # "No known vulnerabilities found" (ambiente do venv)

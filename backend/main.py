@@ -13,6 +13,7 @@ from seguranca import config as seguranca_config
 from seguranca import models as _modelos_seguranca  # noqa: F401  (registra usuarios/sessoes/auditoria no create_all)
 from seguranca.middleware import cabecalhos_de_seguranca, limitar_tamanho_do_corpo
 from seguranca.models import Usuario
+from seguranca.rotacionar_chaves import cifrar_legado
 from seguranca.router import router as seguranca_router
 from shared.ajustes_schema import aplicar_ajustes_de_schema
 from shared.database import Base, SessionLocal, engine
@@ -21,6 +22,7 @@ from shared.database import Base, SessionLocal, engine
 # segurança (usuarios, sessoes, auditoria) são acrescentadas ao mesmo banco.
 Base.metadata.create_all(bind=engine)
 aplicar_ajustes_de_schema(engine)
+cifrar_legado(engine)  # dado pessoal que estava em claro passa a ser cifrado (idempotente)
 
 log = logging.getLogger("uvicorn.error")
 

@@ -16,7 +16,7 @@ from urllib.parse import quote
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from seguranca import config
+from seguranca import config, cripto
 
 PASSO_S = 30
 DIGITOS = 6
@@ -76,31 +76,13 @@ def matriz_qr(texto: str) -> list[str]:
 # --------------------------------------------------------------------------------------
 # Segredo cifrado no banco (um vazamento do .db sozinho não entrega os segredos TOTP)
 # --------------------------------------------------------------------------------------
-@lru_cache(maxsize=1)
-def _fernet() -> Fernet:
-    if config.MFA_CHAVE_ENV:
-        return Fernet(config.MFA_CHAVE_ENV.encode())
-    caminho = config.MFA_ARQUIVO_CHAVE
-    if not os.path.exists(caminho):
-        os.makedirs(os.path.dirname(caminho), exist_ok=True)
-        # "x": nunca sobrescreve uma chave existente (perdê-la = ninguém mais passa na 2ª etapa)
-        with open(caminho, "xb") as f:
-            f.write(Fernet.generate_key())
-        try:
-            os.chmod(caminho, 0o600)
-        except OSError:
-            pass
-    with open(caminho, "rb") as f:
-        return Fernet(f.read().strip())
-
-
 def cifrar(segredo: str) -> str:
-    return _fernet().encrypt(segredo.encode()).decode()
+    return cripto.fernet_mestre().encrypt(segredo.encode()).decode()
 
 
 def decifrar(cifrado: str) -> str | None:
     try:
-        return _fernet().decrypt(cifrado.encode()).decode()
+        return cripto.fernet_mestre().decrypt(cifrado.encode()).decode()
     except (InvalidToken, ValueError):
         return None
 

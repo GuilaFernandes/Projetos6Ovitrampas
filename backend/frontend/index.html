@@ -159,6 +159,11 @@
       <h2>Indicadores</h2>
       <p class="dica">Visão geral pra apoiar decisão de gestores: cobertura, tendência e comparação entre distritos.</p>
 
+      <div class="exportar-linha">
+        <button type="button" class="btn-grande btn-secundario" id="btn-exportar">Exportar relatório de risco (PNG)</button>
+        <p class="dica-mini">A imagem leva uma marca d'água invisível com quem exportou, quando e de qual base. Cada exportação fica registrada.</p>
+      </div>
+
       <div class="kpis-grid" id="indicadores-kpis"></div>
 
       <div class="painel painel-largo" id="painel-historico">
@@ -277,6 +282,19 @@
         <div class="painel painel-largo">
           <div class="painel-topo"><h3>Usuários</h3></div>
           <div class="tabela-rolavel"><table id="tabela-usuarios"></table></div>
+        </div>
+
+        <div class="painel painel-largo" id="painel-seguranca">
+          <div class="painel-topo"><h3>Verificações de segurança</h3></div>
+          <p class="dica-mini"><b>Integridade da auditoria:</b> cada registro é amarrado ao anterior por um HMAC. Se alguém editar ou apagar uma linha, a verificação aponta onde.</p>
+          <button type="button" class="chip" id="btn-integridade">Verificar integridade da trilha</button>
+          <div id="integridade-resultado" aria-live="polite"></div>
+          <p class="dica-mini espaco-topo"><b>Marca d'água de relatório:</b> envie um PNG exportado pelo sistema para descobrir quem o gerou e quando.</p>
+          <form id="form-marca" class="filtros-inline">
+            <input id="marca-arquivo" type="file" accept="image/png" required />
+            <button type="submit" class="chip">Ler marca</button>
+          </form>
+          <div id="marca-resultado" aria-live="polite"></div>
         </div>
 
         <div class="painel painel-largo">

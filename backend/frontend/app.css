@@ -338,6 +338,11 @@
   .barra-base-troca { display: flex; align-items: center; gap: 8px; }
   .barra-base-troca span { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; opacity: .8; }
   .barra-base-troca select { min-height: 34px; padding: 4px 8px; border-radius: 8px; font-size: .8rem; }
+  .espaco-topo { margin-top: 16px; }
+  .btn-secundario { background: var(--papel); color: var(--mata); border: 1.5px solid var(--mata); }
+  .exportar-linha { margin: 0 0 14px; }
+  .exportar-linha .btn-grande { width: auto; padding: 0 18px; }
+  .aviso-ok { margin-top: 10px; font-size: .78rem; line-height: 1.4; color: #1d5a3b; background: #e2f1e8; border-radius: 8px; padding: 7px 10px; }
   .subtitulo-painel { font-size: .86rem; margin: 14px 0 2px; }
   .barra-h-rotulo.btn-link { text-align: left; text-decoration: none; padding: 0; font-weight: 600; }
   #painel-ml .aviso-defasado { margin: 0 0 10px; }

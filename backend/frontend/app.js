@@ -41,7 +41,7 @@ class ErroApi extends Error {
 const temPermissao = (p) => !!sessao && sessao.permissoes.includes(p);
 const irParaLogin = () => location.replace("/login.html");
 
-async function buscarJson(caminho, opcoes = {}) {
+async function buscarJson(caminho, opcoes = {}, tentouReautenticar = false) {
   const metodo = (opcoes.method || "GET").toUpperCase();
   const cabecalhos = new Headers(opcoes.headers || {});
   // Toda escrita leva o token CSRF da sessão (o cookie sozinho não basta: o servidor confere o cabeçalho).
@@ -60,6 +60,14 @@ async function buscarJson(caminho, opcoes = {}) {
       else if (resp.status === 422) detalhe = "Dados inválidos. Confira os campos.";
     } catch { /* corpo sem JSON */ }
     if (resp.status === 403 && detalhe.startsWith("Troca de senha")) irParaLogin();
+    // Ação crítica: o servidor pede o 2º fator de novo (step-up). Pede o código e repete a chamada uma vez.
+    if (resp.status === 403 && detalhe.startsWith("Reautenticação") && !tentouReautenticar) {
+      const codigo = window.prompt("Ação sensível. Digite o código de 6 dígitos do seu aplicativo autenticador (aguarde o código novo se acabou de entrar):");
+      if (codigo) {
+        await buscarJson("/auth/mfa/reautenticar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ codigo: codigo.trim() }) }, true);
+        return buscarJson(caminho, opcoes, true);
+      }
+    }
     throw new ErroApi(detalhe || `Erro ${resp.status}`, resp.status);
   }
   return resp.json();
@@ -943,6 +951,58 @@ $("hist-bairro").addEventListener("change", () =>
   desenharHistoricoBairro().catch((e) => mostrarStatus(`Erro no histórico do bairro. ${e.message}`, true)),
 );
 
+/* ---------- exportar relatório (PNG com marca d'água) e verificações de segurança ---------- */
+$("btn-exportar").addEventListener("click", async () => {
+  const botao = $("btn-exportar");
+  botao.disabled = true;
+  try {
+    const resp = await fetch("/dashboard/exportar-relatorio.png", { credentials: "same-origin" });
+    if (!resp.ok) throw new ErroApi((await resp.json().catch(() => ({}))).detail || `Erro ${resp.status}`, resp.status);
+    const url = URL.createObjectURL(await resp.blob());
+    const a = document.createElement("a");
+    a.href = url; a.download = "risco-por-bairro.png";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    mostrarStatus("Relatório exportado (com marca d'água invisível).");
+  } catch (err) {
+    mostrarStatus(err.message, true);
+  } finally {
+    botao.disabled = false;
+  }
+});
+
+$("btn-integridade").addEventListener("click", async () => {
+  try {
+    const r = await buscarJson("/auditoria/integridade");
+    const q = r.quebra;
+    $("integridade-resultado").innerHTML = r.ok
+      ? `<div class="aviso-ok">Trilha íntegra: ${r.registros_na_cadeia} registros encadeados${r.registros_anteriores_a_cadeia ? ` (mais ${r.registros_anteriores_a_cadeia} anteriores à cadeia)` : ""}. Último: #${r.ultimo_id ?? "—"}.</div>`
+      : `<div class="aviso-defasado"><b>Cadeia quebrada no registro #${q.id}.</b> ${esc(q.motivo)}</div>`;
+  } catch (err) {
+    mostrarStatus(err.message, true);
+  }
+});
+
+$("form-marca").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const arquivo = $("marca-arquivo").files[0];
+  if (!arquivo) return;
+  const corpo = new FormData();
+  corpo.append("arquivo", arquivo);
+  try {
+    const r = await buscarJson("/auditoria/verificar-marca", { method: "POST", body: corpo });
+    if (!r.encontrada) {
+      $("marca-resultado").innerHTML = '<div class="aviso-defasado">Nenhuma marca válida neste arquivo (não foi gerado por este sistema, foi editado, recomprimido ou veio de um print).</div>';
+      return;
+    }
+    const d = r.dados;
+    $("marca-resultado").innerHTML = `<div class="aviso-ok">Marca válida. Exportado por <b>${esc(d.n)}</b> (usuário #${d.u}) em ${esc(d.t)}, base ${esc(d.b)}. ` +
+      `${r.registrada_na_auditoria ? "Confere com a trilha de auditoria." : "Atenção: não há registro correspondente na auditoria."}</div>`;
+  } catch (err) {
+    mostrarStatus(err.message, true);
+  }
+});
+
 /* ---------- modelo de risco (machine learning) ---------- */
 const pct = (v) => `${Math.round(v * 100)}%`;
 const dec2 = (v) => formatarNumero(v, 2);
@@ -1182,7 +1242,7 @@ document.querySelector('nav [data-aba="coleta"]').addEventListener("click", atua
 /* ---------- administração (usuários e auditoria) ---------- */
 const PAPEIS = ["admin", "analista", "supervisor", "agente", "gestor"];
 const ACOES_AUDITORIA = [
-  "login", "login_senha_ok", "mfa_ativada", "mfa_falha", "mfa_codigo_recuperacao_usado", "mfa_redefinida", "login_falha", "login_bloqueado", "conta_bloqueada", "login_taxa_excedida", "logout", "senha_trocada",
+  "relatorio_exportado", "marca_verificada", "mfa_reautenticado", "base_alterada", "login", "login_senha_ok", "mfa_ativada", "mfa_falha", "mfa_codigo_recuperacao_usado", "mfa_redefinida", "login_falha", "login_bloqueado", "conta_bloqueada", "login_taxa_excedida", "logout", "senha_trocada",
   "senha_troca_falha", "acesso_negado", "usuario_criado", "usuario_alterado", "senha_redefinida", "usuario_desbloqueado",
   "coleta_registrada", "ciclo_criado", "importacao_simulada", "importacao_aplicada", "risco_recalculado", "alerta_status",
 ];

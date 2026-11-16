@@ -45,6 +45,8 @@ MFA_PRE_SESSAO_MIN = _int("OVITRAMPAS_MFA_PRE_SESSAO_MIN", 10)  # prazo pra conc
 MFA_TENTATIVAS_IP_MAX = _int("OVITRAMPAS_MFA_TENTATIVAS_MAX", 10)  # códigos por usuário na janela abaixo
 MFA_TENTATIVAS_JANELA_S = 300
 MFA_QTD_CODIGOS_RECUPERACAO = 8
+# Ações críticas (gerir usuários) exigem o 2º fator confirmado há no máximo estes minutos (step-up).
+MFA_REAUTENTICAR_MIN = _int("OVITRAMPAS_MFA_REAUTENTICAR_MIN", 10)
 # Chave que cifra os segredos TOTP no banco. Em produção, defina OVITRAMPAS_MFA_KEY (gerada com
 # `python -m seguranca.mfa --gerar-chave`); sem ela o sistema cria o arquivo abaixo (fora do git).
 MFA_CHAVE_ENV = os.getenv("OVITRAMPAS_MFA_KEY", "").strip()

@@ -1,5 +1,6 @@
 """Regras de segurança (sem HTTP aqui: quem fala HTTP é deps.py/router.py)."""
 import hashlib
+import hmac
 import json
 import re
 import secrets
@@ -13,7 +14,7 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 from sqlalchemy.orm import Session
 
 from coleta import models as coleta_models
-from seguranca import config, mfa
+from seguranca import config, cripto, mfa
 from seguranca.models import Auditoria, CodigoRecuperacao, EventoLimiteTaxa, Sessao, Usuario, agora_utc
 from seguranca.permissoes import PAPEIS
 
@@ -172,6 +173,7 @@ def registrar_auditoria(
     from shared.database import SessionLocal
 
     linha = Auditoria(
+        em=agora_utc(),
         usuario_id=usuario.id if usuario else None,
         username=_limpar_texto(usuario.username if usuario else username, 40),
         acao=acao,
@@ -186,10 +188,68 @@ def registrar_auditoria(
     # tudo que alguém fez (inclusive lá) fica registrado num lugar só, que a base de teste não apaga.
     auditoria_db = SessionLocal()
     try:
-        auditoria_db.add(linha)
-        auditoria_db.commit()
+        with _trava_auditoria:  # a cadeia é sequencial: uma gravação por vez dentro do processo
+            ultimo = (
+                auditoria_db.query(Auditoria.hash_registro)
+                .filter(Auditoria.hash_registro.isnot(None))
+                .order_by(Auditoria.id.desc())
+                .first()
+            )
+            linha.hash_anterior = ultimo[0] if ultimo else HASH_INICIAL
+            linha.hash_registro = _hash_da_linha(linha.hash_anterior, linha, cripto.subchave("auditoria"))
+            auditoria_db.add(linha)
+            auditoria_db.commit()
     finally:
         auditoria_db.close()
+
+
+# --------------------------------------------------------------------------------------
+# Integridade da trilha de auditoria (cadeia de HMAC)
+# --------------------------------------------------------------------------------------
+HASH_INICIAL = "0" * 64
+_trava_auditoria = threading.Lock()
+
+
+def _hash_da_linha(anterior: str, linha: Auditoria, chave: bytes) -> str:
+    """HMAC-SHA256 de (hash da linha anterior + conteúdo desta). Sem a chave não dá pra refazer a cadeia
+    depois de editar uma linha; com ela, qualquer edição/remoção muda o hash e a verificação acusa."""
+    conteudo = "\x1f".join(
+        str(x if x is not None else "")
+        for x in (
+            linha.em.isoformat(), linha.usuario_id, linha.username, linha.acao, linha.entidade,
+            linha.entidade_id, linha.detalhe, linha.ip, int(bool(linha.sucesso)),
+        )
+    )
+    return hmac.new(chave, f"{anterior}|{conteudo}".encode(), hashlib.sha256).hexdigest()
+
+
+def verificar_trilha(db: Session) -> dict:
+    """Confere a cadeia inteira. `ok=False` aponta a primeira linha onde ela quebra e por quê.
+
+    Limites (honestos): apagar as ÚLTIMAS linhas não quebra a cadeia (guarde `ultimo_hash`/`ultimo_id`
+    fora do servidor para detectar isso); e quem tem a chave-mestra consegue refazer a cadeia."""
+    chaves = cripto.subchaves("auditoria")
+    linhas = db.query(Auditoria).filter(Auditoria.hash_registro.isnot(None)).order_by(Auditoria.id).all()
+    sem_hash = db.query(Auditoria).filter(Auditoria.hash_registro.is_(None)).count()
+    quebra, anterior = None, None
+    for linha in linhas:
+        if anterior is None and linha.hash_anterior != HASH_INICIAL:
+            quebra = {"id": linha.id, "motivo": "A cadeia não começa do início: registros do começo foram removidos."}
+        elif anterior is not None and linha.hash_anterior != anterior:
+            quebra = {"id": linha.id, "motivo": "Falta um registro antes deste (linha removida ou inserida no meio da trilha)."}
+        elif not any(hmac.compare_digest(_hash_da_linha(linha.hash_anterior, linha, k), linha.hash_registro) for k in chaves):
+            quebra = {"id": linha.id, "motivo": "O conteúdo deste registro foi alterado depois de gravado."}
+        if quebra:
+            break
+        anterior = linha.hash_registro
+    return {
+        "ok": quebra is None,
+        "registros_na_cadeia": len(linhas),
+        "registros_anteriores_a_cadeia": sem_hash,
+        "ultimo_id": linhas[-1].id if linhas else None,
+        "ultimo_hash": linhas[-1].hash_registro if linhas else None,
+        "quebra": quebra,
+    }
 
 
 # --------------------------------------------------------------------------------------
@@ -334,6 +394,7 @@ def criar_sessao(db: Session, usuario: Usuario, *, ip: str | None, user_agent: s
         ip=_limpar_texto(ip, 45),
         user_agent=_limpar_texto(user_agent, 200),
         mfa_ok=mfa_ok,
+        mfa_confirmado_em=agora if mfa_ok else None,
     )
     db.add(sessao)
     db.commit()
@@ -494,6 +555,22 @@ def promover_sessao(db: Session, pre: Sessao, usuario: Usuario, *, ip: str | Non
     token, sessao = criar_sessao(db, usuario, ip=ip, user_agent=user_agent, mfa_ok=True)
     registrar_auditoria(db, "login", usuario=usuario, ip=ip)
     return token, sessao
+
+
+def reautenticar_mfa(db: Session, sessao: Sessao, codigo: str, *, ip: str | None) -> None:
+    """Step-up: prova o 2º fator de novo (só código do app, não o de recuperação) pra liberar ações críticas."""
+    usuario = sessao.usuario
+    if _bloqueado(usuario):
+        raise ErroLogin()
+    segredo = mfa.decifrar(usuario.mfa_segredo) if usuario.mfa_segredo else None
+    passo = mfa.verificar_totp(segredo, codigo, usuario.mfa_ultimo_passo or 0) if segredo else None
+    if passo is None:
+        _registrar_falha_mfa(db, usuario, ip, "reautenticacao_incorreta")
+        raise ErroLogin()
+    usuario.mfa_ultimo_passo = passo
+    sessao.mfa_confirmado_em = agora_utc()
+    db.commit()
+    registrar_auditoria(db, "mfa_reautenticado", usuario=usuario, ip=ip)
 
 
 def gerar_novos_codigos(db: Session, usuario: Usuario, codigo_totp: str, *, ip: str | None) -> list[str]:

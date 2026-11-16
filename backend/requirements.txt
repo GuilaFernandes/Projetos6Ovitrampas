@@ -20,3 +20,6 @@ segno>=1.6
 # machine learning (segunda opiniao de risco): Random Forest treinado em memoria a partir do resumo de casos
 numpy>=1.26
 scikit-learn>=1.4
+
+# marca d'agua esteganografica e relatorio em PNG
+pillow>=10.1

@@ -207,10 +207,10 @@ def gravar(con: sqlite3.Connection, linhas, padrao: dict, semente: int, origem: 
 def tirar_credenciais_e_calculos(con: sqlite3.Connection) -> None:
     """Nenhuma credencial vai pra base de teste; o risco e os alertas serão recalculados com o novo histórico."""
     for tabela in TABELAS_QUE_NAO_VAO:
-        con.execute(f"DROP TABLE IF EXISTS {tabela}")
+        con.execute(f"DROP TABLE IF EXISTS {tabela}")  # nosec B608 (nomes de uma lista fixa)
     for tabela in ("risco_bairro", "alertas"):
         try:
-            con.execute(f"DELETE FROM {tabela}")
+            con.execute(f"DELETE FROM {tabela}")  # nosec B608 (nomes de uma lista fixa)
         except sqlite3.OperationalError:
             pass
     con.commit()
